@@ -67,8 +67,8 @@ const labels = {
     dimensions: 'Dimensions',
     loadingPlace: 'Loading port',
     loadMeters: 'Load meters',
-    fclQuote: 'FCL Quotation',
-    lclQuote: 'LCL Quotation',
+    fclQuote: 'Quotation',
+    lclQuote: 'Quotation',
     note: 'Remark / description',
     palletDetails: 'Shipment details',
     closingText:
@@ -76,9 +76,9 @@ const labels = {
     quantity: 'Quantity',
     quoteNumber: 'Quote number',
     quoteDate: 'Quotation date',
-    salesPrice: 'Total sales price',
-    termsFcl: 'Terms FCL',
-    terms: 'Terms LCL',
+    salesPrice: 'Rate',
+    termsFcl: 'Terms',
+    terms: 'Terms',
     tffReference: 'TFF reference',
     type: 'Type',
     unloadingPlace: 'Unloading port',
@@ -91,8 +91,8 @@ const labels = {
     dimensions: 'Afmetingen',
     loadingPlace: 'Laadhaven',
     loadMeters: 'Laadmeters',
-    fclQuote: 'FCL Offerte',
-    lclQuote: 'LCL Offerte',
+    fclQuote: 'Offerte',
+    lclQuote: 'Offerte',
     note: 'Opmerking / omschrijving',
     palletDetails: 'Zendinggegevens',
     closingText:
@@ -100,9 +100,9 @@ const labels = {
     quantity: 'Aantal',
     quoteNumber: 'Offertenummer',
     quoteDate: 'Offertedatum',
-    salesPrice: 'Verkoopprijs totaal',
-    termsFcl: 'Voorwaarden FCL',
-    terms: 'Voorwaarden LCL',
+    salesPrice: 'Tarief',
+    termsFcl: 'Voorwaarden',
+    terms: 'Voorwaarden',
     tffReference: 'TFF referentie',
     type: 'Type',
     unloadingPlace: 'Loshaven',
@@ -326,19 +326,19 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
 
       .hero {
         position: relative;
-        min-height: 88px;
-        margin-bottom: 8px;
+        min-height: 108px;
+        margin-bottom: 4px;
       }
 
       .brand {
-        padding-top: 2px;
+        padding-top: 4px;
       }
 
       .brand img {
         display: block;
-        width: 150px;
+        width: 168px;
         height: auto;
-        margin-bottom: 4px;
+        margin-bottom: 6px;
       }
 
       .brand-name {
@@ -349,18 +349,20 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
 
       .hero-media {
         position: absolute;
-        top: -10mm;
+        top: -8mm;
         right: -15mm;
-        width: 328px;
-        height: 174px;
+        width: 322px;
+        height: 168px;
         overflow: hidden;
         border-bottom-left-radius: 180px;
+        background: #edf6ff;
       }
 
       .hero-media img {
         width: 100%;
         height: 100%;
         object-fit: cover;
+        object-position: center center;
         display: block;
       }
 
@@ -368,10 +370,10 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
       .hero-media::after {
         content: "";
         position: absolute;
-        top: -46px;
-        bottom: -42px;
-        left: -58px;
-        width: 82px;
+        top: -54px;
+        bottom: -48px;
+        left: -60px;
+        width: 86px;
         border-radius: 999px;
         transform: rotate(-25deg);
         transform-origin: center;
@@ -383,21 +385,21 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
 
       .hero-media::after {
         left: -20px;
-        width: 56px;
+        width: 58px;
         background: rgba(122, 190, 232, 0.76);
       }
 
       .rule {
         height: 1.4px;
-        width: 392px;
+        width: 398px;
         background: #0b6fcb;
-        margin: 0 0 24px;
+        margin: 0 0 22px;
       }
 
       h1 {
-        margin: 0 0 22px;
+        margin: 0 0 26px;
         color: #123a63;
-        font-size: 34.5pt;
+        font-size: 36pt;
         line-height: 1;
         letter-spacing: -0.035em;
       }
@@ -407,7 +409,7 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
         grid-template-columns: minmax(0, 1fr) 292px;
         gap: 48px;
         align-items: start;
-        margin-bottom: 36px;
+        margin-bottom: 42px;
       }
 
       .info-list {
@@ -546,8 +548,8 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
         grid-template-columns: 1fr auto;
         align-items: center;
         gap: 20px;
-        margin: 10px 0 28px;
-        padding: 18px 24px;
+        margin: 12px 0 32px;
+        padding: 19px 26px;
         border: 1.6px solid #0b6fcb;
         background: #edf6ff;
         border-radius: 4px;
@@ -556,13 +558,13 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
 
       .price-label {
         color: #123a63;
-        font-size: 15.6pt;
+        font-size: 16pt;
         font-weight: 800;
       }
 
       .price-value {
         color: #123a63;
-        font-size: 29pt;
+        font-size: 30pt;
         line-height: 1;
         font-weight: 800;
         letter-spacing: -0.02em;
