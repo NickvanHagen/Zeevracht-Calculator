@@ -353,17 +353,11 @@ export function LclPage({
       return;
     }
 
-    setQuoteDetails((currentDetails) => {
-      if (currentDetails.validity) {
-        return currentDetails;
-      }
-
-      return {
-        ...currentDetails,
-        validity: activeNvoValidityEndDate,
-      };
-    });
-  }, [activeNvoValidityEndDate, openedQuote]);
+    setQuoteDetails((currentDetails) => ({
+      ...currentDetails,
+      validity: activeNvoValidityEndDate,
+    }));
+  }, [activeNvoValidityEndDate, direction, openedQuote]);
 
   useEffect(() => {
     if (!openedQuote) {
