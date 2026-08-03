@@ -167,8 +167,16 @@ const fclTermsEn = [
   'All our activities are subject to the Dutch Forwarding Conditions (FENEX).',
 ];
 
-function escapeHtml(value: string) {
+function normalizeDisplayText(value: string) {
   return value
+    .replaceAll('\u00e2\u20ac\u2122', '’')
+    .replaceAll('\u00e2\u201a\u00ac', '€')
+    .replaceAll('\u00c3\u2014', '×')
+    .replaceAll('\u00e2\u0153\u201c', '✓');
+}
+
+function escapeHtml(value: string) {
+  return normalizeDisplayText(value)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -285,10 +293,14 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
       year: 'numeric',
     }).format(new Date());
   const terms = getTerms(data.direction, data.language, mode);
-  const normalizedSalesPrice = data.salesPrice.trim();
+  const shipmentLineCount = data.shipmentLines?.length ?? data.palletLines.filter((line) => Number(line.quantity) > 0).length;
+  const shouldBreakBeforePrice = shipmentLineCount > 7;
+  const normalizedSalesPrice = normalizeDisplayText(data.salesPrice.trim());
   const price = normalizedSalesPrice.startsWith('EUR')
     ? normalizedSalesPrice
     : `EUR ${normalizedSalesPrice.replace(/^€\s*/, '')}`;
+
+  const displayPrice = price.replace(/^EUR\s+[^\d-]+/, 'EUR ');
 
   return `<!doctype html>
 <html lang="${data.language}">
@@ -298,7 +310,7 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
     <style>
       @page {
         size: A4;
-        margin: 10mm 15mm 24mm;
+        margin: 10mm 15mm 25mm;
       }
 
       * {
@@ -311,13 +323,13 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
         padding: 0;
         color: #1e293b;
         font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-        font-size: 10.2pt;
-        line-height: 1.42;
+        font-size: 10pt;
+        line-height: 1.44;
         background: #ffffff;
       }
 
       body {
-        padding-bottom: 20mm;
+        padding-bottom: 8mm;
       }
 
       .page {
@@ -326,35 +338,35 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
 
       .hero {
         position: relative;
-        min-height: 108px;
-        margin-bottom: 4px;
+        min-height: 84px;
+        margin-bottom: 0;
       }
 
       .brand {
-        padding-top: 4px;
+        padding-top: 3px;
       }
 
       .brand img {
         display: block;
-        width: 168px;
+        width: 146px;
         height: auto;
         margin-bottom: 6px;
       }
 
       .brand-name {
         color: #0b6fcb;
-        font-size: 12.2pt;
+        font-size: 10.8pt;
         letter-spacing: 0.01em;
       }
 
       .hero-media {
         position: absolute;
-        top: -8mm;
+        top: -10mm;
         right: -15mm;
-        width: 322px;
-        height: 168px;
+        width: 334px;
+        height: 148px;
         overflow: hidden;
-        border-bottom-left-radius: 180px;
+        border-bottom-left-radius: 170px;
         background: #edf6ff;
       }
 
@@ -362,7 +374,7 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
         width: 100%;
         height: 100%;
         object-fit: cover;
-        object-position: center center;
+        object-position: center 44%;
         display: block;
       }
 
@@ -370,10 +382,10 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
       .hero-media::after {
         content: "";
         position: absolute;
-        top: -54px;
-        bottom: -48px;
-        left: -60px;
-        width: 86px;
+        top: -58px;
+        bottom: -54px;
+        left: -63px;
+        width: 88px;
         border-radius: 999px;
         transform: rotate(-25deg);
         transform-origin: center;
@@ -390,68 +402,70 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
       }
 
       .rule {
-        height: 1.4px;
-        width: 398px;
+        height: 1.2px;
+        width: 405px;
         background: #0b6fcb;
-        margin: 0 0 22px;
+        margin: 0 0 16px;
       }
 
       h1 {
-        margin: 0 0 26px;
+        margin: 0 0 20px;
         color: #123a63;
-        font-size: 36pt;
+        font-size: 31pt;
         line-height: 1;
         letter-spacing: -0.035em;
       }
 
       .meta-grid {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 292px;
-        gap: 48px;
+        grid-template-columns: 1fr 304px;
+        gap: 44px;
         align-items: start;
-        margin-bottom: 42px;
+        margin-bottom: 28px;
       }
 
       .info-list {
         display: grid;
-        gap: 11px;
+        gap: 7px;
         margin: 0;
       }
 
       .info-row {
         display: grid;
-        grid-template-columns: 132px 1fr;
-        gap: 20px;
+        grid-template-columns: 126px 1fr;
+        gap: 24px;
         align-items: baseline;
       }
 
       dt {
-        color: #123a63;
+        color: #52657a;
+        font-size: 9.2pt;
         font-weight: 500;
       }
 
       dd {
         margin: 0;
         color: #123a63;
-        font-weight: 700;
+        font-size: 10.2pt;
+        font-weight: 750;
       }
 
       .route-card {
-        padding: 20px 26px;
+        padding: 15px 22px;
         border-left: 1px solid #dce8f4;
-        border-radius: 8px;
+        border-radius: 6px;
         background: linear-gradient(90deg, #f7fbff 0%, #edf6ff 100%);
       }
 
       .route-item {
         display: grid;
-        grid-template-columns: 44px 1fr;
-        gap: 14px;
+        grid-template-columns: 40px 1fr;
+        gap: 13px;
         align-items: center;
       }
 
       .route-item + .route-item {
-        margin-top: 20px;
+        margin-top: 13px;
       }
 
       .route-icon,
@@ -460,9 +474,9 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 35px;
-        height: 35px;
-        border: 1.2px solid #8bbfe9;
+        width: 32px;
+        height: 32px;
+        border: 1px solid #8bbfe9;
         border-radius: 999px;
         color: #0b6fcb;
       }
@@ -470,8 +484,8 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
       .route-icon svg,
       .info-icon svg,
       .footer-icon svg {
-        width: 19px;
-        height: 19px;
+        width: 18px;
+        height: 18px;
       }
 
       .section-icon svg {
@@ -489,22 +503,22 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
       .route-item span {
         display: block;
         color: #4b647d;
-        font-size: 9pt;
+        font-size: 8.7pt;
       }
 
       .route-item strong {
         display: block;
         color: #123a63;
-        font-size: 11.2pt;
+        font-size: 10.7pt;
       }
 
       .section-title {
         display: flex;
         align-items: center;
-        gap: 12px;
-        margin: 0 0 12px;
+        gap: 10px;
+        margin: 0 0 8px;
         color: #123a63;
-        font-size: 17.4pt;
+        font-size: 15pt;
         line-height: 1.2;
         break-after: avoid;
       }
@@ -512,10 +526,10 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
       table {
         width: 100%;
         border-collapse: collapse;
-        margin-bottom: 20px;
+        margin-bottom: 18px;
         overflow: hidden;
         border: 1px solid #dce8f4;
-        border-radius: 4px;
+        border-radius: 3px;
       }
 
       thead {
@@ -527,19 +541,20 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
       }
 
       th {
-        padding: 13px 18px;
+        padding: 10px 18px;
         color: #ffffff;
         background: linear-gradient(90deg, #0b6fcb, #087fce);
         text-align: center;
         font-weight: 800;
-        font-size: 10pt;
+        font-size: 9.7pt;
       }
 
       td {
-        padding: 13px 18px;
+        padding: 10px 18px;
         border-top: 1px solid #dce8f4;
         color: #123a63;
-        font-weight: 500;
+        font-size: 9.8pt;
+        font-weight: 520;
         text-align: center;
       }
 
@@ -548,23 +563,27 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
         grid-template-columns: 1fr auto;
         align-items: center;
         gap: 20px;
-        margin: 12px 0 32px;
-        padding: 19px 26px;
-        border: 1.6px solid #0b6fcb;
+        margin: 8px 0 22px;
+        padding: 14px 24px;
+        border: 1.3px solid #0b6fcb;
         background: #edf6ff;
-        border-radius: 4px;
+        border-radius: 3px;
         break-inside: avoid;
+      }
+
+      .page-break-before {
+        break-before: page;
       }
 
       .price-label {
         color: #123a63;
-        font-size: 16pt;
+        font-size: 14.4pt;
         font-weight: 800;
       }
 
       .price-value {
         color: #123a63;
-        font-size: 30pt;
+        font-size: 24pt;
         line-height: 1;
         font-weight: 800;
         letter-spacing: -0.02em;
@@ -572,7 +591,7 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
       }
 
       .note {
-        margin: 0 0 28px;
+        margin: 0 0 16px;
         break-inside: avoid;
       }
 
@@ -580,15 +599,17 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
       .terms h2 {
         margin: 0 0 8px;
         color: #123a63;
-        font-size: 14pt;
+        font-size: 13pt;
       }
 
       .note p {
         margin: 0;
+        color: #334155;
+        font-size: 9.2pt;
       }
 
       .terms {
-        margin-top: 2px;
+        margin-top: 0;
       }
 
       .terms ul {
@@ -599,10 +620,11 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
 
       .terms li {
         position: relative;
-        margin: 0 0 4.8px;
-        padding-left: 22px;
-        color: #123a63;
-        font-size: 8.35pt;
+        margin: 0 0 3.2px;
+        padding-left: 15px;
+        color: #334155;
+        font-size: 7.9pt;
+        line-height: 1.32;
         break-inside: avoid;
       }
 
@@ -610,10 +632,10 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
         content: "";
         position: absolute;
         left: 0;
-        top: 0.22em;
-        width: 13px;
-        height: 13px;
-        border: 1px solid #0b6fcb;
+        top: 0.54em;
+        width: 4px;
+        height: 4px;
+        background: #0b6fcb;
         border-radius: 999px;
       }
 
@@ -629,16 +651,21 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
         font-weight: 800;
       }
 
+      .terms li::after {
+        content: none;
+      }
+
       .message {
         display: grid;
-        grid-template-columns: 30px 1fr;
-        gap: 16px;
+        grid-template-columns: 26px 1fr;
+        gap: 14px;
         align-items: center;
-        margin: 22px 0 0;
-        padding: 14px 22px;
+        margin: 14px 0 0;
+        padding: 11px 18px;
         background: #f1f7ff;
         color: #123a63;
-        border-radius: 7px;
+        border-radius: 5px;
+        font-size: 9pt;
         break-inside: avoid;
       }
 
@@ -653,27 +680,27 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
         position: fixed;
         left: 15mm;
         right: 15mm;
-        bottom: 6mm;
-        padding-top: 12px;
-        border-top: 1.3px solid #0b6fcb;
+        bottom: 5mm;
+        padding-top: 10px;
+        border-top: 1px solid #0b6fcb;
         display: grid;
-        grid-template-columns: 1fr 1fr 1.05fr;
+        grid-template-columns: 1.18fr 1fr 1.02fr;
         gap: 24px;
         color: #1e293b;
-        font-size: 7.8pt;
+        font-size: 7.55pt;
         line-height: 1.45;
       }
 
       .footer strong {
         display: block;
-        margin-bottom: 6px;
+        margin-bottom: 5px;
         color: #0b6fcb;
       }
 
       .footer-line {
         display: grid;
-        grid-template-columns: 16px 1fr;
-        gap: 8px;
+        grid-template-columns: 15px 1fr;
+        gap: 7px;
         align-items: start;
       }
 
@@ -763,9 +790,9 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
         </table>
       </section>
 
-      <section class="price-box">
+      <section class="price-box${shouldBreakBeforePrice ? ' page-break-before' : ''}">
         <div class="price-label">${escapeHtml(copy.salesPrice)}</div>
-        <div class="price-value">${escapeHtml(price)}</div>
+        <div class="price-value">${escapeHtml(displayPrice)}</div>
       </section>
 
       ${
