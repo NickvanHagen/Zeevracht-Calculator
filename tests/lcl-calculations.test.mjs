@@ -99,10 +99,10 @@ near(getSingleItemLoadMeters(300, 202), 3, 'custom width <= 240');
   });
 
   near(costs.roadCharge, 5.9, 'road charge');
-  near(costs.dieselCharge, 27, 'diesel charge');
-  near(costs.totalPurchase, 456.15, 'total purchase');
-  near(costs.profit, 136.845, 'profit');
-  near(costs.salesPrice, 592.995, 'sales price');
+  near(costs.dieselCharge, 38, 'diesel charge');
+  near(costs.totalPurchase, 467.15, 'total purchase');
+  near(costs.profit, 140.145, 'profit');
+  near(costs.salesPrice, 607.295, 'sales price');
 }
 
 {

@@ -1,4 +1,4 @@
 export const defaultSurcharges = {
-  dieselPercentage: 27,
+  dieselPercentage: 38,
   roadChargePercentage: 5.9,
 };

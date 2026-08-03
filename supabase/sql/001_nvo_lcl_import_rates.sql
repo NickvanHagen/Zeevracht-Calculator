@@ -1014,9 +1014,17 @@ $$;
 
 insert into public.app_settings (key, value)
 values
-  ('lcl_diesel_percentage', '27'),
-  ('lcl_road_charge_percentage', '5.9')
+  ('lcl_diesel_percentage', '38'),
+  ('lcl_road_charge_percentage', '5.9'),
+  ('fcl_diesel_percentage', '38'),
+  ('roe_last_updated_date', '')
 on conflict (key) do nothing;
+
+update public.app_settings
+set value = '38',
+    updated_at = now()
+where key = 'lcl_diesel_percentage'
+  and value in ('', '27', '27.0', '27.00');
 
 drop function if exists public.get_lcl_surcharges();
 create or replace function public.get_lcl_surcharges()
@@ -1030,7 +1038,7 @@ begin
 
   return query
   select
-    coalesce((select value from public.app_settings where key = 'lcl_diesel_percentage'), '27') as diesel_percentage,
+    coalesce((select value from public.app_settings where key = 'lcl_diesel_percentage'), '38') as diesel_percentage,
     coalesce((select value from public.app_settings where key = 'lcl_road_charge_percentage'), '5.9') as road_charge_percentage;
 end;
 $$;
@@ -1064,6 +1072,80 @@ begin
 
   insert into public.app_settings (key, value, updated_at)
   values ('lcl_road_charge_percentage', trim(to_char(p_road_charge_percentage, 'FM999999990.9999')), now())
+  on conflict (key) do update
+  set value = excluded.value,
+      updated_at = now();
+end;
+$$;
+
+drop function if exists public.get_fcl_surcharges();
+create or replace function public.get_fcl_surcharges()
+returns table (diesel_percentage text)
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform public.current_tff_user_id();
+
+  return query
+  select coalesce((select value from public.app_settings where key = 'fcl_diesel_percentage'), '38') as diesel_percentage;
+end;
+$$;
+
+drop function if exists public.update_fcl_surcharges(numeric);
+create or replace function public.update_fcl_surcharges(
+  p_diesel_percentage numeric
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform public.current_tff_user_id();
+
+  if p_diesel_percentage is null or p_diesel_percentage < 0 then
+    raise exception 'Dieseltoeslag moet 0 of hoger zijn';
+  end if;
+
+  insert into public.app_settings (key, value, updated_at)
+  values ('fcl_diesel_percentage', trim(to_char(p_diesel_percentage, 'FM999999990.9999')), now())
+  on conflict (key) do update
+  set value = excluded.value,
+      updated_at = now();
+end;
+$$;
+
+drop function if exists public.get_roe_status();
+create or replace function public.get_roe_status()
+returns table (updated_date text)
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform public.current_tff_user_id();
+
+  return query
+  select coalesce((select value from public.app_settings where key = 'roe_last_updated_date'), '') as updated_date;
+end;
+$$;
+
+drop function if exists public.mark_roe_updated(date);
+create or replace function public.mark_roe_updated(
+  p_updated_date date default current_date
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform public.current_tff_user_id();
+
+  insert into public.app_settings (key, value, updated_at)
+  values ('roe_last_updated_date', p_updated_date::text, now())
   on conflict (key) do update
   set value = excluded.value,
       updated_at = now();
@@ -1572,6 +1654,10 @@ revoke all on function public.duplicate_saved_quote(uuid) from public, anon;
 revoke all on function public.delete_saved_quote(uuid) from public, anon;
 revoke all on function public.get_lcl_surcharges() from public, anon;
 revoke all on function public.update_lcl_surcharges(numeric, numeric) from public, anon;
+revoke all on function public.get_fcl_surcharges() from public, anon;
+revoke all on function public.update_fcl_surcharges(numeric) from public, anon;
+revoke all on function public.get_roe_status() from public, anon;
+revoke all on function public.mark_roe_updated(date) from public, anon;
 
 grant execute on function public.replace_nvo_lcl_import_rates(text, text, numeric, jsonb, jsonb) to authenticated;
 grant execute on function public.update_nvo_lcl_import_exchange_rate(uuid, numeric) to authenticated;
@@ -1586,6 +1672,10 @@ grant execute on function public.duplicate_saved_quote(uuid) to authenticated;
 grant execute on function public.delete_saved_quote(uuid) to authenticated;
 grant execute on function public.get_lcl_surcharges() to authenticated;
 grant execute on function public.update_lcl_surcharges(numeric, numeric) to authenticated;
+grant execute on function public.get_fcl_surcharges() to authenticated;
+grant execute on function public.update_fcl_surcharges(numeric) to authenticated;
+grant execute on function public.get_roe_status() to authenticated;
+grant execute on function public.mark_roe_updated(date) to authenticated;
 
 -- 2026-07-15: Temporary testing helper.
 -- Allows only Nick van Hagen to edit the quote creation date for dashboard/KPI testing.

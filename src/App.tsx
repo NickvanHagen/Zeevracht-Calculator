@@ -25,6 +25,7 @@ import {
   signOutTffUser,
   type TffUser,
 } from './services/authService';
+import { fetchRoeStatus, getTodayKey, markRoeUpdatedToday } from './services/roeService';
 import { isSupabaseConfigured } from './services/supabaseClient';
 import type { SavedQuote } from './services/quoteService';
 import type { ShipmentDirection, ShipmentMode } from './types/shipment';
@@ -59,6 +60,7 @@ function App() {
   const [tariffUploadError, setTariffUploadError] = useState('');
   const [tariffUploadWarning, setTariffUploadWarning] = useState('');
   const [tariffStatus, setTariffStatus] = useState('');
+  const [roeUpdatedDate, setRoeUpdatedDate] = useState('');
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -100,6 +102,16 @@ function App() {
     return () => {
       isCurrent = false;
     };
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !currentUser) {
+      return;
+    }
+
+    fetchRoeStatus()
+      .then((status) => setRoeUpdatedDate(status.updatedDate))
+      .catch(() => setRoeUpdatedDate(''));
   }, [currentUser]);
 
   useEffect(() => {
@@ -173,8 +185,10 @@ function App() {
         importedTariffs,
         parsedExchangeRate,
       );
+      const updatedDate = await markRoeUpdatedToday();
       setNvoImportTariffs(savedTariffs);
       setExchangeRate(String(savedTariffs.exchangeRate));
+      setRoeUpdatedDate(updatedDate);
       setTariffStatus('NVO LCL Import tarieven opgeslagen in Supabase.');
     } catch (error) {
       setTariffStatus('');
@@ -208,8 +222,10 @@ function App() {
         importedTariffs,
         parsedExchangeRate,
       );
+      const updatedDate = await markRoeUpdatedToday();
       setNvoExportTariffs(savedTariffs);
       setExchangeRate(String(savedTariffs.exchangeRate));
+      setRoeUpdatedDate(updatedDate);
       setTariffStatus('NVO LCL Export tarieven opgeslagen in Supabase.');
     } catch (error) {
       setTariffStatus('');
@@ -254,6 +270,8 @@ function App() {
       if (nvoExportTariffs) {
         setNvoExportTariffs({ ...nvoExportTariffs, exchangeRate: parsedExchangeRate });
       }
+      const updatedDate = await markRoeUpdatedToday();
+      setRoeUpdatedDate(updatedDate);
       setTariffStatus('Rate of exchange opgeslagen.');
     } catch (error) {
       setTariffUploadError(error instanceof Error ? error.message : 'Rate of exchange kon niet worden opgeslagen.');
@@ -273,6 +291,15 @@ function App() {
     setAppView('calculator');
     setNewCalculationToken((currentToken) => currentToken + 1);
   };
+
+  const handleOpenRoeSettings = () => {
+    setSettingsOpen(true);
+    window.setTimeout(() => {
+      document.getElementById('nvo-exchange-rate')?.focus();
+    }, 0);
+  };
+
+  const showRoeReminder = currentUser && roeUpdatedDate !== getTodayKey();
 
   if (authLoading) {
     return (
@@ -496,6 +523,16 @@ function App() {
           ) : null}
         </div>
       </header>
+
+      {showRoeReminder ? (
+        <button className="roe-reminder" onClick={handleOpenRoeSettings} type="button">
+          <span>
+            <strong>Rate of exchange vandaag nog bijwerken</strong>
+            <small>Controleer en sla de ROE op voordat je nieuwe LCL-offertes maakt.</small>
+          </span>
+          <span className="roe-reminder-action">ROE aanpassen</span>
+        </button>
+      ) : null}
 
       {appView === 'dashboard' ? (
         <QuotesDashboard currentUserEmail={currentUser.email} mode="dashboard" onOpenQuote={handleOpenQuote} onShowQuotes={() => setAppView('quotes')} />

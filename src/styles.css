@@ -1274,6 +1274,55 @@ h1 {
   margin: 9px 0 0;
 }
 
+.roe-reminder {
+  align-items: center;
+  background: linear-gradient(135deg, #fff8e8, #eef8ff);
+  border: 1px solid #f2c46d;
+  border-radius: 10px;
+  color: var(--text-strong);
+  cursor: pointer;
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  margin: 0 auto;
+  padding: 12px 14px;
+  text-align: left;
+  width: min(100%, 1600px);
+}
+
+.roe-reminder span:first-child {
+  display: grid;
+  gap: 2px;
+}
+
+.roe-reminder strong {
+  color: #8a5700;
+  font-size: 0.9rem;
+}
+
+.roe-reminder small {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.roe-reminder-action {
+  background: var(--accent);
+  border-radius: 7px;
+  color: #ffffff;
+  flex: 0 0 auto;
+  font-size: 0.82rem;
+  font-weight: 900;
+  padding: 8px 11px;
+}
+
+.roe-reminder:hover,
+.roe-reminder:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0, 119, 189, 0.12);
+  outline: none;
+}
+
 .dashboard-page {
   display: grid;
   gap: 14px;

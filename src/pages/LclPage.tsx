@@ -27,6 +27,7 @@ import { calculateLclCosts } from '../utils/calculateLclCosts';
 import { calculateLclShipment } from '../utils/calculateLclShipment';
 import { formatCurrency } from '../utils/formatCurrency';
 import { formatNumber } from '../utils/formatNumber';
+import { isNvoValidityExpired, parseNvoValidity } from '../utils/nvoValidity';
 import { getDateInputValue, getQuoteValidityInfo } from '../utils/quoteValidity';
 
 type LclPageProps = {
@@ -236,6 +237,9 @@ export function LclPage({
   const [surchargeStatus, setSurchargeStatus] = useState('');
   const hasLoadedSurcharges = useRef(false);
   const shouldSaveSurcharges = useRef(false);
+  const activeNvoValidity = isImport ? nvoImportTariffs?.validity : nvoExportTariffs?.validity;
+  const activeNvoValidityEndDate = parseNvoValidity(activeNvoValidity)?.endDate ?? '';
+  const activeNvoValidityExpired = isNvoValidityExpired(activeNvoValidity);
   const portSuggestions = useMemo(() => {
     const origins = new Set<string>();
     const destinations = new Set<string>();
@@ -343,6 +347,23 @@ export function LclPage({
       unloadingPlace: isImport ? 'Rotterdam' : '',
     }));
   }, [direction, isImport, openedQuote]);
+
+  useEffect(() => {
+    if (openedQuote || !activeNvoValidityEndDate) {
+      return;
+    }
+
+    setQuoteDetails((currentDetails) => {
+      if (currentDetails.validity) {
+        return currentDetails;
+      }
+
+      return {
+        ...currentDetails,
+        validity: activeNvoValidityEndDate,
+      };
+    });
+  }, [activeNvoValidityEndDate, openedQuote]);
 
   useEffect(() => {
     if (!openedQuote) {
@@ -818,6 +839,14 @@ export function LclPage({
           {exportTariffWarning ? (
             <div className="notice-list compact-notice">
               <p>{exportTariffWarning}</p>
+            </div>
+          ) : null}
+          {activeNvoValidityExpired ? (
+            <div className="notice-list compact-notice" role="alert">
+              <p>
+                De actieve NVO LCL {isImport ? 'Import' : 'Export'} tarieven zijn niet meer geldig.
+                Upload een nieuw tariefbestand bij Instellingen voordat je deze offerte gebruikt.
+              </p>
             </div>
           ) : null}
         </SectionCard>
