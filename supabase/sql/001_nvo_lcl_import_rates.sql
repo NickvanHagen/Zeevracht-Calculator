@@ -1015,7 +1015,7 @@ $$;
 insert into public.app_settings (key, value)
 values
   ('lcl_diesel_percentage', '38'),
-  ('lcl_road_charge_percentage', '5.9'),
+  ('lcl_road_charge_percentage', '4.6'),
   ('fcl_diesel_percentage', '38'),
   ('roe_last_updated_date', '')
 on conflict (key) do nothing;
@@ -1025,6 +1025,12 @@ set value = '38',
     updated_at = now()
 where key = 'lcl_diesel_percentage'
   and value in ('', '27', '27.0', '27.00');
+
+update public.app_settings
+set value = '4.6',
+    updated_at = now()
+where key = 'lcl_road_charge_percentage'
+  and value in ('5.9', '5.90');
 
 drop function if exists public.get_lcl_surcharges();
 create or replace function public.get_lcl_surcharges()
@@ -1039,7 +1045,7 @@ begin
   return query
   select
     coalesce((select value from public.app_settings where key = 'lcl_diesel_percentage'), '38') as diesel_percentage,
-    coalesce((select value from public.app_settings where key = 'lcl_road_charge_percentage'), '5.9') as road_charge_percentage;
+    coalesce((select value from public.app_settings where key = 'lcl_road_charge_percentage'), '4.6') as road_charge_percentage;
 end;
 $$;
 

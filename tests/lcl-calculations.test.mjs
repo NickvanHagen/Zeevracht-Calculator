@@ -98,11 +98,11 @@ near(getSingleItemLoadMeters(300, 202), 3, 'custom width <= 240');
     roadChargePercentage: defaultSurcharges.roadChargePercentage,
   });
 
-  near(costs.roadCharge, 5.9, 'road charge');
+  near(costs.roadCharge, 4.6, 'road charge');
   near(costs.dieselCharge, 38, 'diesel charge');
-  near(costs.totalPurchase, 467.15, 'total purchase');
-  near(costs.profit, 140.145, 'profit');
-  near(costs.salesPrice, 607.295, 'sales price');
+  near(costs.totalPurchase, 465.85, 'total purchase');
+  near(costs.profit, 139.755, 'profit');
+  near(costs.salesPrice, 605.605, 'sales price');
 }
 
 {
@@ -113,7 +113,7 @@ near(getSingleItemLoadMeters(300, 202), 3, 'custom width <= 240');
     dieselPercentage: -27,
     marginPercentage: -30,
     oceanFreight: -250,
-    roadChargePercentage: -5.9,
+    roadChargePercentage: -4.6,
   });
 
   near(costs.totalPurchase, 0, 'negative costs total purchase');
