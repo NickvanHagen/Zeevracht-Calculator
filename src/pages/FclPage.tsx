@@ -92,10 +92,6 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
   const [thcCarrier, setThcCarrier] = useState('');
   const [savedThc, setSavedThc] = useState<number>();
   const [extras, setExtras] = useState<Record<string,string>>({});
-  const change = (key: string, value: string) => {
-    if (key === 'included' || key === 'manualThc') setSavedThc(undefined);
-    setExtras(prev => ({...prev, [key]:value}));
-  };
   const n = (key: string) => Math.max(0, Number(extras[key]) || 0);
   const imp = direction === 'import';
   const qty = imp ? Number(extras.quantity ?? 1) : 1;
@@ -336,10 +332,6 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
   const hsCount = Number(extras.hs ?? '1');
   const validCustoms = !isImport || !customsSelected || (Number.isInteger(hsCount) && hsCount >= 1 && (hsCount === 1 || !!extras.hsFee));
   const hasRate = Boolean(calculation.rateRow || (isImport && extras.base)) && !missingThc && validQty && fx > 0 && validCustoms;
-  const field = (key:string,label:string, props: {type?:string; fallback?:string; step?:string} = {}) => (
-    <InputField label={label} name={key} type={props.type ?? 'number'} min="0" step={props.step ?? '0.01'}
-      value={extras[key] ?? props.fallback ?? ''} onChange={e=>change(key,e.target.value)} />
-  );
   const importRows = [
     ['Zeevracht (incl. THC)',seaRows,seaTotal], ['Douane',customsRows,customsTotal], ['Transport',roadRows,roadTotal]
   ] as const;
@@ -722,21 +714,6 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             />
           </div>
           </form>
-          {isImport && <details className="settings-section">
-            <summary>Aanvullende importgegevens</summary>
-            <div className="form-grid">
-              {field('quantity','Aantal containers',{fallback:'1',step:'1'})}
-              {field('number','Containernummer',{type:'text'})}{field('postcode','Postcode',{type:'text'})}
-              <NumberInput label="Brutogewicht per container (kg)" value={extras.gross ?? ''} onChange={e=>{change('gross',e.target.value);setWeightCategory(Number(e.target.value)>=18000?'over18t':'under18t');}} />
-              <SelectField label="Valuta zeevracht" value={extras.currency ?? 'EUR'} options={['EUR','USD'].map(value=>({value,label:value}))} onChange={e=>change('currency',e.target.value)} />
-              {extras.currency==='USD' && field('fx','EUR per USD')}
-              {field('seaExtra','Overige zeevrachttoeslagen per container')}
-              <Checkbox name="included" label="THC inbegrepen" checked={extras.included==='yes'} onChange={e=>change('included',e.target.checked?'yes':'')} />
-              {extras.included!=='yes' && field('manualThc','Handmatige THC per container (EUR)')}
-              {customsSelected && <>{field('hs','Aantal HS-codes',{fallback:'1',step:'1'})}{n('hs')>1 && field('hsFee','EUR per extra HS-code')}{field('customExtra','Overige douanekosten (EUR)')}</>}
-              {field('base','Afwijkend kaal tarief per container (EUR)')}{field('roadExtra','Overige transportkosten per container (EUR)')}
-            </div>
-          </details>}
           <datalist id="jgt-city-options">
             {jgtCityOptions.map((option) => (
               <option key={option} value={option} />
@@ -771,12 +748,8 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             {saveQuoteError ? <p className="settings-error quote-save-message">{saveQuoteError}</p> : null}
           </>
         }
-        commercialSummary={isImport && <div className="fcl-freight-pair">
-          <div><span>Zeevracht</span><strong>{formatCurrency(seaRows[0][1])}</strong></div>
-          <div><span>THC</span><strong>{missingThc ? 'Tarief ontbreekt' : formatCurrency(seaRows[1][1])}</strong></div>
-        </div>}
         quoteNumber={quoteNumber}
-        rows={isImport ? importRows.flatMap(([section,rows])=>rows.filter(([label])=>label!=='THC' && label!=='Zeevracht').map(([label,amount])=>({section,label,value:formatCurrency(amount)}))) : resultRows}
+        rows={isImport ? importRows.flatMap(([section,rows])=>rows.map(([label,amount])=>({section,label,value:label==='THC' && missingThc ? 'Tarief ontbreekt' : formatCurrency(amount)}))) : resultRows}
         salesPrice={hasRate ? formatCurrency(calculation.salesPrice) : '-'}
         title="FCL overzicht"
         totalPurchase={hasRate ? formatCurrency(calculation.totalPurchase) : '-'}

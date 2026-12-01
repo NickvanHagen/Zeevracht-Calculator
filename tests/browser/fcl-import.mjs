@@ -55,19 +55,22 @@ try {
   },value);
   const val=name=>page.$eval('[name='+name+']',el=>el.value);
   assert.equal(await val('loadingPlace'),''); assert.equal(await val('unloadingPlace'),'Rotterdam');
-  for(const [k,v] of Object.entries({customerName:'Test',validity:'2027-01-01',city:'Alblasserdam',quantity:'2',oceanFreight:'100',thcCarrier:'MEDU',marginPercentage:'10'}))await set(k,v);
+  for(const [k,v] of Object.entries({customerName:'Test',validity:'2027-01-01',city:'Alblasserdam',oceanFreight:'100',thcCarrier:'MEDU',marginPercentage:'10'}))await set(k,v);
+  assert.equal(await page.$('[name=quantity]'),null);
+  assert.deepEqual(await page.$$eval('.result-section:first-child .summary-row span',els=>els.slice(0,2).map(el=>el.textContent)),['Zeevracht','THC']);
+  assert.doesNotMatch(await page.$eval('.result-top-summary',el=>el.textContent),/THC|Zeevracht/);
   await page.click('[name=customsImport]');
   await page.click('.result-primary-actions button');
   await page.waitForFunction(()=>document.querySelector('.quote-save-message')?.textContent.includes('opgeslagen'));
   const costs=saved.p_payload.costs;
-  assert.equal(costs.seaTotal,284);
+  assert.equal(costs.seaTotal,142);
   assert.equal(costs.customsTotal,48.25);
   assert.equal(saved.p_purchase_price,costs.seaTotal+costs.roadTotal+costs.customsTotal);
   assert.ok(Math.abs(saved.p_sales_price-saved.p_purchase_price*1.1)<0.00001);
   const quote={mode:'fcl',direction:'import',id:'test',quoteNumber:'TEST',status:'Concept',customerName:'Test',
     customerReference:'',tffReference:'',loadingPlace:'',unloadingPlace:'Rotterdam',incoterms:'FOB',validity:'2027-01-01',payload:saved.p_payload};
+  quote.payload.formState.importDetails={quantity:'2'};
   await page.evaluate(q=>window.showQuote(q),quote);
-  assert.equal(await val('quantity'),'2');
   for(const i of [2,3]){
     await page.click('.result-primary-actions button:nth-child('+i+')');
     await page.waitForFunction(n=>window.testPdfs.length>=n,{polling:100},i-1);
@@ -77,7 +80,7 @@ try {
   delete quote.payload.formState.importDetails;
   quote.payload.formState.quoteDetails.loadingPlace='Historische haven';
   await page.evaluate(q=>window.showQuote(q),quote);
-  await page.waitForFunction(()=>document.querySelector('[name=quantity]').value==='1');
+  await page.waitForFunction(()=>document.querySelector('[name=loadingPlace]').value==='Historische haven');
   assert.equal(await val('loadingPlace'),'Historische haven');
   await page.setViewport({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile overflow');

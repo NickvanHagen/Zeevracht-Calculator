@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { supabase } from './supabaseClient';
 
 export const shippingLines = [
-  ['MEDU', 'MSC (Mediterranean Shipping Company)'], ['COSU', 'Cosco Shipping'],
-  ['SCJU', 'Shipping Corporation of India'], ['MAEU', 'Maersk Line'],
-  ['ONEU', 'ONE (Ocean Network Express)'], ['HDMU', 'HMM (Hyundai)'],
-  ['YMJA', 'YML (Yang Ming)'], ['EGLV', 'Evergreen Line'],
-  ['OOLU', 'OOCL (Oriental Overseas Container Line)'], ['CMDU', 'CMA-CGM'],
+  ['MEDU', 'MSC'], ['COSU', 'Cosco'],
+  ['SCJU', 'Shipping Corporation of India'], ['MAEU', 'Maersk'],
+  ['ONEU', 'ONE'], ['HDMU', 'HMM'],
+  ['YMJA', 'YML'], ['EGLV', 'Evergreen'],
+  ['OOLU', 'OOCL'], ['CMDU', 'CMA-CGM'],
   ['HLCU', 'Hapag Lloyd'], ['ZIMU', 'ZIM Lines'],
-].map(([value, name]) => ({ value, label: value + ' - ' + name }));
+].map(([value, name]) => ({ value, label: name }));
 
 export type ThcRate = { carrier: string; container_type: string; amount: number; port?: string };
 
