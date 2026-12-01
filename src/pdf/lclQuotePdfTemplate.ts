@@ -129,8 +129,9 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
     '</div></div>';
   const logo = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data.logoDataUrl ?? '') ? '<img alt="TFF" src="'+data.logoDataUrl+'">' : '';
   const meta = rows([[t('Offertenummer','Quotation no.'),data.quoteNumber],[t('Offertedatum','Issue date'),formatDate(data.quoteDate ?? new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'}),data.language)],[t('Geldig t/m','Valid until'),formatDate(d.validity,data.language)]]);
-  const refs = rows([['TFF '+t('referentie','reference'),d.tffReference],[t('Klantreferentie','Customer reference'),d.customerReference],['Incoterm',d.incoterms]]);
-  const route = rows([[t('Afhaaladres','Pickup address'),d.loadingAddress],[t('Laadhaven','Port of loading')+' (POL)',d.loadingPlace],[t('Loshaven','Port of discharge')+' (POD)',d.unloadingPlace],[t('Afleveradres','Delivery address'),d.unloadingAddress],[t('Transittijd','Transit time'),data.transitTime],['Routing',d.route]]);
+  const refs = rows([[t('TFF-referentie','TFF reference'),d.tffReference],[t('Klantreferentie','Customer reference'),d.customerReference],['Incoterm',d.incoterms]]);
+  const stops = rows([[t('Afhaaladres','Pickup address'),d.loadingAddress],[t('Laadhaven','Port of loading')+' (POL)',d.loadingPlace],[t('Loshaven','Port of discharge')+' (POD)',d.unloadingPlace],[t('Afleveradres','Delivery address'),d.unloadingAddress]]);
+  const routeInfo = rows([[t('Transittijd','Transit time'),data.transitTime],['Routing',d.route]]);
   let cargo = '';
   if(mode==='fcl') {
     const lines = (data.shipmentLines ?? []).filter(l=>clean(l.type)).map(l=>[l.quantity,l.type.toUpperCase(),l.weightPerItem==='Onder 18 ton'?t('Onder 18 ton','Under 18 tonnes'):l.weightPerItem==='18 ton of meer'?t('18 ton of meer','18 tonnes or more'):l.weightPerItem]);
@@ -170,7 +171,7 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
   ].filter((term): term is string => typeof term === 'string');
   const fenex = t('Team Freight Forwarding B.V. verricht haar werkzaamheden uitsluitend in de hoedanigheid van expediteur. Op al haar activiteiten en diensten zijn de meest recente FENEX-voorwaarden van toepassing. Deze voorwaarden worden op verzoek kosteloos toegezonden en zijn tevens raadpleegbaar via de website van FENEX.', 'Team Freight Forwarding B.V. acts exclusively as a freight forwarder. The latest FENEX conditions apply to all its activities and services. A copy is available free of charge on request. The conditions can also be consulted on the FENEX website.');
   const employeeName = (data.employee ?? '').split(' · ')[0].trim();
-  const left=[d.customerName,d.contact,d.address,d.postalCity,d.country].map(e).filter(Boolean).join('<br>');
+  const customerDetails=[d.contact,d.address,d.postalCity,d.country].map(e).filter(Boolean).join('<br>');
   const foot=(lines:string[])=>JSON.stringify(lines.join('|')).replaceAll('|','\\A ');
   const continuation = JSON.stringify([title, clean(data.quoteNumber)].filter(Boolean).join('  ·  ')).replaceAll('<', '\\3c ');
   const companyFooter = foot(['Team Freight Forwarding B.V.','Marconiweg 14','8501 XM Joure',t('Nederland','Netherlands')]);
@@ -202,7 +203,17 @@ header .row{justify-content:flex-end}
 .route-copy p{margin:0;color:#274d68}
 .quote-type{font-weight:bold;font-size:10pt}
 h2{font-size:11pt;color:#194e72;margin:6mm 0 2mm;break-after:avoid}
-.pair>section{width:50%}
+.pair{gap:0;align-items:stretch}
+.pair>section{flex:1;min-width:0}
+.pair>section+section{border-left:.5pt solid #d6e1e8;padding-left:6mm}
+.pair>section:first-child:not(:only-child){padding-right:5mm}
+.pair .row{display:grid;grid-template-columns: minmax(0, .95fr) minmax(0,1.15fr);gap:2mm;font-size:10pt;padding:1.6mm 0}
+.pair .row b{min-width:0}
+.stops .row{position:relative;padding-left:6mm}
+.stops .row::before{content:"";position:absolute;left:1.6mm;top:3.9mm;height:100%;border-left:.65pt solid #9abfd5}
+.stops .row:last-child::before{display:none}
+.stops .row::after{content:"";position:absolute;left:.7mm;top:3.1mm;width:1.8mm;height:1.8mm;border: .8pt solid #1978ab;border-radius:50%;background:white}
+
 .pair h2{margin-top:0}
 .row{display:flex;gap:5mm;padding:1mm 0}
 .row b{font-weight:normal;color:#4e6171;min-width:32mm}
@@ -226,9 +237,9 @@ li::marker{color:#3978a0}
 .closing{margin-top:6mm}
 header strong{display:block;margin-bottom:1mm}
 </style>`+
-  '<div class="letterhead" aria-hidden="true"></div><header><div>'+logo+'</div><aside><strong>Team Freight Forwarding B.V.</strong>'+meta+'</aside></header>'+banner+'<div class="pair">'+section(t('Klant','Customer'),left)+section(t('Referenties','References'),refs)+'</div>'+
+  '<div class="letterhead" aria-hidden="true"></div><header><div>'+logo+'</div><aside><strong>Team Freight Forwarding B.V.</strong>'+meta+'</aside></header>'+banner+'<div class="pair">'+section(t('Transporttraject','Transport route'),(stops ? '<div class="stops">'+stops+'</div>' : '')+routeInfo)+section(t('Referenties','References'),refs)+'</div>'+
   (e(d.customerDescription) ? section(t('Omschrijving','Description'),'<p class="description">'+e(d.customerDescription)+'</p>') : '')+
-  section(t('Transport','Transport details'),route)+section(t('Zending','Shipment'),cargo)+
+  section(t('Klantgegevens','Customer details'),customerDetails)+section(t('Zending','Shipment'),cargo)+
   section(t('Aangeboden tarief','Freight offer'),(items.length?'<p>'+t('Inbegrepen','Included')+': '+items.join(' · ')+'</p>':'')+table([t('Omschrijving','Description'),t('Aantal','Quantity'),t('Eenheidsprijs','Unit price'),t('Totaal','Total')],(data.saleLines ?? []).map(l=>[l.description,l.quantity,l.unitPrice,l.total]))+'<div class="rate-summary"><div class="total"><div>'+t('Transporttarief','Transport rate')+'</div><strong>'+e(data.salesPrice)+'</strong></div><p class="terms-reference">'+t('Zie de volgende pagina voor de voorwaarden.', 'Please see the next page for the terms and conditions.')+'</p></div>')+
   '<div class="terms-and-closing">'+section(t('Voorwaarden','Terms and conditions'),'<ul>'+terms.map(v=>'<li>'+e(v)+'</li>').join('')+'</ul><p class="fenex"><em>'+e(fenex)+'</em></p>')+
   '<div class="signature"><p class="closing">'+t('Wij vertrouwen erop u hiermee een passend voorstel te hebben gedaan en vernemen graag of wij dit transport voor u mogen verzorgen.','We trust this quotation meets your requirements and look forward to the opportunity to handle your shipment.')+'</p>'+ (employeeName && !employeeName.includes('@')?'<p>'+e(employeeName)+'</p>':'')+'</div></div></html>';
