@@ -112,7 +112,7 @@ export function calculateJgtFcl(input: JgtFclCalculationInput): JgtFclCalculatio
   }
 
   const baseTransportRate = rateRow ? getRateAmountForContainer(rateRow, ratedContainerType) : 0;
-  const terminalSurcharge = terminal.surcharge;
+  const terminalSurcharge = 50;
   const visitSurcharges = [
     {
       amount: pickupVisitSurchargeDefinition.surcharge,

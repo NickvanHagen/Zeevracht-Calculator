@@ -37,12 +37,6 @@ type FclPageProps = {
 
 const carrierOptions = [{ label: 'JGT', value: 'jgt' }];
 
-const terminalOptions: Array<{ label: string; value: FclTerminal }> = [
-  { label: 'Euromax', value: 'euromax' },
-  { label: 'Delta', value: 'delta' },
-  { label: 'Botlek', value: 'botlek' },
-];
-
 const weightCategoryOptions: Array<{ label: string; value: FclWeightCategory }> = [
   { label: 'Onder 18 ton', value: 'under18t' },
   { label: '18 ton of meer', value: 'over18t' },
@@ -372,7 +366,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
       value: hasRate ? formatCurrency(calculation.baseTransportRate) : '-',
     },
     {
-      label: `${calculation.terminalLabel} km-toeslag`,
+      label: 'Terminaltoeslag',
       value: formatCurrency(calculation.terminalSurcharge),
     },
     ...calculation.visitSurcharges.map((line) => ({
@@ -652,13 +646,6 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
               value={weightCategory}
             />
           ) : null}
-          <SelectField
-            label="Terminal/toeslagkeuze"
-            name="terminal"
-            onChange={(event) => setTerminal(event.target.value as FclTerminal)}
-            options={terminalOptions}
-            value={terminal}
-          />
           <div className="visit-surcharge-card">
             <div className="visit-surcharge-heading">
               <span>Bezoektoeslagen</span>

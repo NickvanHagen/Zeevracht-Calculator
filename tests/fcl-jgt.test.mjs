@@ -35,10 +35,10 @@ const near = (actual, expected, message) => {
 
   assert.deepEqual(result.errors, [], '20ft calculation errors');
   near(result.baseTransportRate, 223, '20ft base transport rate');
-  near(result.terminalSurcharge, 60, 'Euromax terminal surcharge');
-  near(result.dieselCharge, 28.3, 'diesel only on base plus terminal surcharge');
+  near(result.terminalSurcharge, 50, 'Euromax terminal surcharge');
+  near(result.dieselCharge, 27.3, 'diesel only on base plus terminal surcharge');
   near(result.toll, 20.05, 'route toll plus terminal toll');
-  near(result.totalPurchase, 351.35, '20ft total purchase');
+  near(result.totalPurchase, 340.35, '20ft total purchase');
 }
 
 {
@@ -89,6 +89,7 @@ const near = (actual, expected, message) => {
   });
 
   assert.equal(result.errors.length, 1, 'unknown city error');
+  near(result.terminalSurcharge, 50, 'fixed surcharge also applies to legacy Botlek quotes');
   near(result.dieselCharge, 0, 'negative diesel percentage clamps to zero');
   near(result.gensetCharge, 0, 'negative genset clamps to zero');
   near(result.adrCharge, 0, 'negative ADR clamps to zero');
@@ -115,9 +116,9 @@ const near = (actual, expected, message) => {
 
   near(result.oceanFreight, 200, 'ocean freight');
   near(result.customsCharge, 11, 'customs charge');
-  near(result.dieselCharge, 28.3, 'customs and ocean freight stay outside diesel basis');
-  near(result.totalPurchase, 562.35, 'total purchase with ocean freight and export clearance');
-  near(result.profit, 56.235, 'profit with ocean freight and customs');
+  near(result.dieselCharge, 27.3, 'customs and ocean freight stay outside diesel basis');
+  near(result.totalPurchase, 551.35, 'total purchase with ocean freight and export clearance');
+  near(result.profit, 55.135, 'profit with ocean freight and customs');
 }
 
 {
@@ -143,8 +144,8 @@ const near = (actual, expected, message) => {
   assert.equal(result.containerType, '20ft', 'selected container type is still 20ft');
   assert.equal(result.ratedContainerType, '40ft', '20ft over 18 ton uses 40ft tariff');
   near(result.baseTransportRate, 241, '20ft over 18 ton base transport rate');
-  near(result.dieselCharge, 30.1, 'diesel uses 40ft base plus terminal surcharge');
-  near(result.totalPurchase, 371.15, '20ft over 18 ton total purchase');
+  near(result.dieselCharge, 29.1, 'diesel uses 40ft base plus terminal surcharge');
+  near(result.totalPurchase, 360.15, '20ft over 18 ton total purchase');
 }
 
 {
@@ -167,8 +168,8 @@ const near = (actual, expected, message) => {
   });
 
   near(result.visitSurcharge, 31, 'RWG visit surcharge');
-  near(result.dieselCharge, 28.3, 'visit surcharge stays outside diesel basis');
-  near(result.totalPurchase, 382.35, 'visit surcharge is included in total purchase');
+  near(result.dieselCharge, 27.3, 'visit surcharge stays outside diesel basis');
+  near(result.totalPurchase, 371.35, 'visit surcharge is included in total purchase');
 }
 
 {
@@ -192,8 +193,8 @@ const near = (actual, expected, message) => {
 
   assert.equal(result.visitSurcharges.length, 2, 'two visit surcharge moments');
   near(result.visitSurcharge, 54.5, 'combined visit surcharge');
-  near(result.dieselCharge, 28.3, 'combined visit surcharges stay outside diesel basis');
-  near(result.totalPurchase, 405.85, 'combined visit surcharges are included in total purchase');
+  near(result.dieselCharge, 27.3, 'combined visit surcharges stay outside diesel basis');
+  near(result.totalPurchase, 394.85, 'combined visit surcharges are included in total purchase');
 }
 
 console.log('FCL JGT calculation tests passed');
