@@ -1,3 +1,4 @@
+import quoteGlobe from '../assets/quote-globe.webp?inline';
 import quoteShip from '../assets/quote-ship.webp?inline';
 import type { ShipmentDirection, ShipmentMode } from '../types/shipment';
 
@@ -117,6 +118,15 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
   const rows = (items:Array<[string,unknown]>) => items.filter(([,v])=>clean(v)).map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+e(v)+'</span></div>').join('');
   const table = (heads:string[], lines:string[][]) => lines.length ? '<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+lines.map(line=>'<tr>'+line.map(cell=>'<td>'+e(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table>' : '';
   const title = t('Zeevrachtofferte','Ocean freight quotation')+' – '+mode.toUpperCase()+' '+(imp?'Import':'Export');
+  const origin = e(d.loadingPlace);
+  const destination = e(d.unloadingPlace);
+  const routeTitle = origin && destination ? origin+' → '+destination : '';
+  const customer = e(d.customerName);
+  const banner = '<div class="route-banner"><div class="route-copy">'+
+    (routeTitle ? '<p class="quote-type">'+title+'</p>' : '')+
+    '<h1>'+(routeTitle || title)+'</h1>'+
+    (customer ? '<p>'+t('Voor','For')+' '+customer+'</p>' : '')+
+    '</div></div>';
   const logo = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data.logoDataUrl ?? '') ? '<img alt="TFF" src="'+data.logoDataUrl+'">' : '';
   const meta = rows([[t('Offertenummer','Quotation no.'),data.quoteNumber],[t('Offertedatum','Issue date'),formatDate(data.quoteDate ?? new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Amsterdam'}),data.language)],[t('Geldig t/m','Valid until'),formatDate(d.validity,data.language)]]);
   const refs = rows([['TFF '+t('referentie','reference'),d.tffReference],[t('Klantreferentie','Customer reference'),d.customerReference],['Incoterm',d.incoterms]]);
@@ -163,28 +173,36 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
   const left=[d.customerName,d.contact,d.address,d.postalCity,d.country].map(e).filter(Boolean).join('<br>');
   const foot=(lines:string[])=>JSON.stringify(lines.join('|')).replaceAll('|','\\A ');
   const continuation = JSON.stringify([title, clean(data.quoteNumber)].filter(Boolean).join('  ·  ')).replaceAll('<', '\\3c ');
+  const companyFooter = foot(['Team Freight Forwarding B.V.','Marconiweg 14','8501 XM Joure',t('Nederland','Netherlands')]);
   const footStyle='vertical-align:top;padding-top:3mm;border-top:.25mm solid #3978a0;font:8pt/1.45 Arial;color:#294359;white-space:pre-line;width:33%;';
   return '<!doctype html><html lang="'+data.language+'"><meta charset="utf-8"><title>'+title+'</title><style>'+
-  '@page{size:A4;margin:13mm 16mm 31mm;@bottom-left{'+footStyle+'content:'+foot(['Team Freight Forwarding B.V.','Marconiweg 14','8501 XM Joure',t('Nederland','Netherlands')])+'}@bottom-center{'+footStyle+'text-align:left;content:'+foot(['+31 (0)513 745 220','Ocean@tfflogistics.com','www.tfflogistics.com'])+'}@bottom-right{'+footStyle+'text-align:right;content:'+foot([t('KvK','CoC')+': 69825033',t('BTW','VAT')+': NL858027550B01','IBAN: NL68 RABO 0162 6354 88','BIC: RABONL2U'])+' "\\A '+t('Pagina','Page')+' " counter(page) " '+t('van','of')+' " counter(pages)}}'+
+  '@page{size:A4;margin:13mm 16mm 31mm;@bottom-left{'+footStyle+'content:'+companyFooter+'}@bottom-center{'+footStyle+'text-align:left;content:'+foot(['+31 (0)513 745 220','Ocean@tfflogistics.com','www.tfflogistics.com'])+'}@bottom-right{'+footStyle+'text-align:right;content:'+foot([t('KvK','CoC')+': 69825033',t('BTW','VAT')+': NL858027550B01','IBAN: NL68 RABO 0162 6354 88','BIC: RABONL2U'])+' "\\A '+t('Pagina','Page')+' " counter(page) " '+t('van','of')+' " counter(pages)}}'+
   `
 @page {@top-left{content:${continuation};font:9pt Arial;color:#194e72;vertical-align:middle}}
 @page:first {@top-left{content:none}}
-.terms-and-closing,.signature{break-inside:avoid}
+.terms-and-closing{break-before:page;padding-top:5mm;font-size:10.5pt;line-height:1.55}
+.terms-and-closing h2{font-size:19pt;margin:0 0 6mm;padding-bottom:3mm;border-bottom:.7pt solid #4d86ad}
+.signature{break-inside:avoid}
 p{orphans:3;widows:3}
 /* Anchor the repeating artwork to the bottom of each printable area. */
 .letterhead{position:fixed;bottom:0;left:0;right:0;height:32mm;pointer-events:none;z-index:-1;background:url("${quoteShip}") right bottom 1mm / 100% auto no-repeat;opacity:.72}
 *{box-sizing:border-box}
-body{margin:0;color:#192f45;font:10pt/1.4 Arial,sans-serif;overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;color:#192f45;font:10.5pt/1.45 Arial,sans-serif;overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 header,.pair,.total{display:flex;justify-content:space-between;gap:8mm}
 header{align-items:flex-start;border-bottom:1pt solid #4d86ad;padding-bottom:4mm}
 header img{width:39mm;height:auto;max-height:23mm;object-fit:contain;object-position:left top}
 header aside{text-align:right;font-size:9pt}
 header .row{justify-content:flex-end}
-h1{font-size:21pt;color:#123650;margin:6mm 0 4mm}
-h2{font-size:11pt;color:#194e72;margin:4mm 0 1.5mm;break-after:avoid}
+.route-banner{position:relative;isolation:isolate;background:#e6f3fa;padding:5mm 6mm;margin:3mm 0 7mm;break-inside:avoid}
+.route-banner::after{content:"";position:absolute;inset:0 0 0 auto;width:37%;background:url("${quoteGlobe}") right 22% / 100% auto no-repeat;z-index:-1}
+.route-copy{max-width:70%}
+.route-copy h1{font-size:23pt;line-height:1.13;color:#123650;margin:1.5mm 0}
+.route-copy p{margin:0;color:#274d68}
+.quote-type{font-weight:bold;font-size:10pt}
+h2{font-size:11pt;color:#194e72;margin:6mm 0 2mm;break-after:avoid}
 .pair>section{width:50%}
 .pair h2{margin-top:0}
-.row{display:flex;gap:5mm;padding:.6mm 0}
+.row{display:flex;gap:5mm;padding:1mm 0}
 .row b{font-weight:normal;color:#4e6171;min-width:32mm}
 .row span{white-space:pre-line}
 p{margin:1mm 0}
@@ -195,18 +213,21 @@ th{text-align:left;color:#446173;background:#f0f5f8}
 td,th{border-bottom:.5pt solid #d6e1e8;padding:1.6mm}
 tr,.total,li{break-inside:avoid}
 .totals{text-align:right;font-weight:bold}
-.total{align-items:center;margin:2mm 0;padding:3mm;background:#eaf3f9;break-inside:avoid}
+.total{align-items:center;margin:3mm 0;padding:4mm;background:#eaf3f9;break-inside:avoid}
+.rate-summary{break-inside:avoid}
+.terms-reference{font-size:9pt;color:#4e6171}
 .total strong{font-size:14pt}
 ul{margin:1mm 0;padding-left:4mm}
-li{margin-bottom:.8mm}
-.fenex{margin-top:2mm;break-inside:avoid}
-.closing{margin-top:4mm}
+li{margin-bottom:3mm;padding-left:1mm}
+li::marker{color:#3978a0}
+.fenex{margin-top:14mm;padding-top:3mm;border-top:.5pt solid #d6e1e8;break-inside:avoid}
+.closing{margin-top:6mm}
 header strong{display:block;margin-bottom:1mm}
 </style>`+
-  '<div class="letterhead" aria-hidden="true"></div><header><div>'+logo+'</div><aside><strong>Team Freight Forwarding B.V.</strong>'+meta+'</aside></header><h1>'+title+'</h1><div class="pair">'+section(t('Klant','Customer'),left)+section(t('Referenties','References'),refs)+'</div>'+
+  '<div class="letterhead" aria-hidden="true"></div><header><div>'+logo+'</div><aside><strong>Team Freight Forwarding B.V.</strong>'+meta+'</aside></header>'+banner+'<div class="pair">'+section(t('Klant','Customer'),left)+section(t('Referenties','References'),refs)+'</div>'+
   (e(d.customerDescription) ? section(t('Omschrijving','Description'),'<p class="description">'+e(d.customerDescription)+'</p>') : '')+
   section(t('Transport','Transport details'),route)+section(t('Zending','Shipment'),cargo)+
-  section(t('Aangeboden tarief','Freight offer'),(items.length?'<p>'+t('Inbegrepen','Included')+': '+items.join(' · ')+'</p>':'')+table([t('Omschrijving','Description'),t('Aantal','Quantity'),t('Eenheidsprijs','Unit price'),t('Totaal','Total')],(data.saleLines ?? []).map(l=>[l.description,l.quantity,l.unitPrice,l.total]))+'<div class="total"><div>'+t('Transporttarief','Transport rate')+'</div><strong>'+e(data.salesPrice)+'</strong></div>')+
+  section(t('Aangeboden tarief','Freight offer'),(items.length?'<p>'+t('Inbegrepen','Included')+': '+items.join(' · ')+'</p>':'')+table([t('Omschrijving','Description'),t('Aantal','Quantity'),t('Eenheidsprijs','Unit price'),t('Totaal','Total')],(data.saleLines ?? []).map(l=>[l.description,l.quantity,l.unitPrice,l.total]))+'<div class="rate-summary"><div class="total"><div>'+t('Transporttarief','Transport rate')+'</div><strong>'+e(data.salesPrice)+'</strong></div><p class="terms-reference">'+t('Zie de volgende pagina voor de voorwaarden.', 'Please see the next page for the terms and conditions.')+'</p></div>')+
   '<div class="terms-and-closing">'+section(t('Voorwaarden','Terms and conditions'),'<ul>'+terms.map(v=>'<li>'+e(v)+'</li>').join('')+'</ul><p class="fenex"><em>'+e(fenex)+'</em></p>')+
   '<div class="signature"><p class="closing">'+t('Wij vertrouwen erop u hiermee een passend voorstel te hebben gedaan en vernemen graag of wij dit transport voor u mogen verzorgen.','We trust this quotation meets your requirements and look forward to the opportunity to handle your shipment.')+'</p>'+ (employeeName && !employeeName.includes('@')?'<p>'+e(employeeName)+'</p>':'')+'</div></div></html>';
 }

@@ -30,7 +30,7 @@ async function generate(mode,direction,language,stress=false) {
   await writeFile(file,bytes);
   const info=execFileSync('pdfinfo',[file],{encoding:'utf8'});
   const pages=Number(info.match(/Pages:\s+(\d+)/)[1]);
-  assert.ok(stress?pages>1:pages===1,name+' pages: '+pages);
+  assert.ok(stress?pages>2:pages===2,name+' pages: '+pages);
   execFileSync('pdftoppm',['-scale-to','800','-png',file,scratch+'/'+(stress?'pagination':name)]);
   console.log(file,pages+' page(s)');
 }
