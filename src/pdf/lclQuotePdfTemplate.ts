@@ -1,3 +1,4 @@
+import quoteShip from '../assets/quote-ship.webp?inline';
 import type { ShipmentDirection, ShipmentMode } from '../types/shipment';
 
 export type LclQuotePdfLanguage = 'nl' | 'en';
@@ -166,10 +167,12 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
   return '<!doctype html><html lang="'+data.language+'"><meta charset="utf-8"><title>'+title+'</title><style>'+
   '@page{size:A4;margin:13mm 16mm 31mm;@bottom-left{'+footStyle+'content:'+foot(['Team Freight Forwarding B.V.','Marconiweg 14','8501 XM Joure',t('Nederland','Netherlands')])+'}@bottom-center{'+footStyle+'text-align:left;content:'+foot(['+31 (0)513 745 220','Ocean@tfflogistics.com','www.tfflogistics.com'])+'}@bottom-right{'+footStyle+'text-align:right;content:'+foot([t('KvK','CoC')+': 69825033',t('BTW','VAT')+': NL858027550B01','IBAN: NL68 RABO 0162 6354 88','BIC: RABONL2U'])+' "\\A '+t('Pagina','Page')+' " counter(page) " '+t('van','of')+' " counter(pages)}}'+
   `
-@page {margin-top:20mm;@top-left{content:${continuation};font:9pt Arial;color:#194e72;vertical-align:middle}}
-@page:first {margin-top:13mm;@top-left{content:none}}
+@page {@top-left{content:${continuation};font:9pt Arial;color:#194e72;vertical-align:middle}}
+@page:first {@top-left{content:none}}
 .terms-and-closing,.signature{break-inside:avoid}
 p{orphans:3;widows:3}
+/* Anchor the repeating artwork to the bottom of each printable area. */
+.letterhead{position:fixed;bottom:0;left:0;right:0;height:32mm;pointer-events:none;z-index:-1;background:url("${quoteShip}") right bottom 1mm / 100% auto no-repeat;opacity:.72}
 *{box-sizing:border-box}
 body{margin:0;color:#192f45;font:10pt/1.4 Arial,sans-serif;overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 header,.pair,.total{display:flex;justify-content:space-between;gap:8mm}
@@ -200,7 +203,7 @@ li{margin-bottom:.8mm}
 .closing{margin-top:4mm}
 header strong{display:block;margin-bottom:1mm}
 </style>`+
-  '<header><div>'+logo+'</div><aside><strong>Team Freight Forwarding B.V.</strong>'+meta+'</aside></header><h1>'+title+'</h1><div class="pair">'+section(t('Klant','Customer'),left)+section(t('Referenties','References'),refs)+'</div>'+
+  '<div class="letterhead" aria-hidden="true"></div><header><div>'+logo+'</div><aside><strong>Team Freight Forwarding B.V.</strong>'+meta+'</aside></header><h1>'+title+'</h1><div class="pair">'+section(t('Klant','Customer'),left)+section(t('Referenties','References'),refs)+'</div>'+
   (e(d.customerDescription) ? section(t('Omschrijving','Description'),'<p class="description">'+e(d.customerDescription)+'</p>') : '')+
   section(t('Transport','Transport details'),route)+section(t('Zending','Shipment'),cargo)+
   section(t('Aangeboden tarief','Freight offer'),(items.length?'<p>'+t('Inbegrepen','Included')+': '+items.join(' · ')+'</p>':'')+table([t('Omschrijving','Description'),t('Aantal','Quantity'),t('Eenheidsprijs','Unit price'),t('Totaal','Total')],(data.saleLines ?? []).map(l=>[l.description,l.quantity,l.unitPrice,l.total]))+'<div class="total"><div>'+t('Transporttarief','Transport rate')+'</div><strong>'+e(data.salesPrice)+'</strong></div>')+
