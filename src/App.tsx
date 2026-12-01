@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { SegmentedControl } from './components';
 import { LclPage } from './pages/LclPage';
 import { FclPage } from './pages/FclPage';
+import { ThcSettings } from './components/ThcSettings';
 import { QuotesDashboard } from './pages/QuotesDashboard';
 import {
   fetchActiveNvoLclExportTariffs,
@@ -419,6 +420,7 @@ function App() {
                   value={theme}
                 />
                 <section className="settings-section">
+                  <ThcSettings />
                   <span>Tarievenbeheer</span>
                   {!isSupabaseConfigured ? (
                     <p className="settings-warning">

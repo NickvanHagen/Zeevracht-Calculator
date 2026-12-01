@@ -22,6 +22,7 @@ export type JgtFclCalculationInput = {
   gensetSelected: boolean;
   marginPercentage: number;
   oceanFreight: number;
+  thcAmount?: number;
   terminal: FclTerminal;
   dropoffVisitSurcharge: FclVisitSurcharge;
   pickupVisitSurcharge: FclVisitSurcharge;
@@ -99,7 +100,8 @@ export function calculateJgtFcl(input: JgtFclCalculationInput): JgtFclCalculatio
   const selectedAdrCharge = input.adrSelected ? toPositiveNumber(input.adrCharge) : 0;
   const selectedGensetCharge = input.gensetSelected ? toPositiveNumber(input.gensetCharge) : 0;
   const ratedContainerType: ContainerType =
-    input.containerType === '20ft' && input.weightCategory === 'over18t' ? '40ft' : input.containerType;
+    input.containerType === '40rf' || (input.containerType === '20ft' && input.weightCategory === 'over18t')
+      ? '40ft' : input.containerType;
 
   if (input.city.trim() && !place) {
     errors.push(`Plaatsnaam "${input.city}" is niet gevonden in de JGT KM-lijst.`);
@@ -126,6 +128,7 @@ export function calculateJgtFcl(input: JgtFclCalculationInput): JgtFclCalculatio
   const toll = (rateRow?.toll ?? 0) + terminal.toll;
   const totalPurchase =
     oceanFreight +
+    toPositiveNumber(input.thcAmount ?? 0) +
     baseTransportRate +
     terminalSurcharge +
     visitSurcharge +

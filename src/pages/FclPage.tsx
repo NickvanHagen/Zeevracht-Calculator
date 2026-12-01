@@ -4,6 +4,7 @@ import quoteHarborBanner from '../assets/quote-harbor-banner.png';
 import tffLogo from '../assets/tff-logo.png';
 import { customsFees } from '../config/customsFees';
 import { containerTypeOptions } from '../config/options';
+import { shippingLines, useThcRates } from '../services/thc';
 import {
   calculateJgtFcl,
   jgtCityOptions,
@@ -67,12 +68,12 @@ const createQuoteDetails = (direction: ShipmentDirection): LclQuoteDetails => ({
   customerReference: '',
   incoterms: direction === 'import' ? 'FOB' : 'CFR',
   loadingAddress: '',
-  loadingPlace: direction === 'import' ? 'Rotterdam' : '',
+  loadingPlace: 'Rotterdam',
   note: '',
   route: '',
   tffReference: '',
   unloadingAddress: '',
-  unloadingPlace: direction === 'import' ? '' : 'Rotterdam',
+  unloadingPlace: '',
   validity: '',
 });
 
@@ -87,6 +88,11 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
   const [centralSurcharges, setCentralSurcharges] = useState<FclSurcharges>(defaultFclSurcharges);
   const [dieselPercentage, setDieselPercentage] = useState(defaultFclSurcharges.dieselPercentage);
   const [oceanFreight, setOceanFreight] = useState('');
+  const { rates: thcRates, error: thcError } = useThcRates();
+  const [thcCarrier, setThcCarrier] = useState('');
+  const [savedThc, setSavedThc] = useState<number>();
+  const thcAmount = savedThc ?? thcRates.find(row => row.carrier === thcCarrier && row.container_type === containerType)?.amount;
+  const missingThc = Boolean(thcCarrier && thcAmount === undefined);
   const [customsSelected, setCustomsSelected] = useState(false);
   const [gensetSelected, setGensetSelected] = useState(false);
   const [adrSelected, setAdrSelected] = useState(false);
@@ -112,7 +118,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
   }, [direction]);
 
   useEffect(() => {
-    if (containerType === '40ft') {
+    if (containerType !== '20ft') {
       setWeightCategory('under18t');
     }
   }, [containerType]);
@@ -122,11 +128,12 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
       return;
     }
 
+    const { incoterms, loadingPlace, unloadingPlace } = createQuoteDetails(direction);
     setQuoteDetails((currentDetails) => ({
       ...currentDetails,
-      incoterms: direction === 'import' ? 'FOB' : 'CFR',
-      loadingPlace: direction === 'import' ? 'Rotterdam' : '',
-      unloadingPlace: direction === 'import' ? '' : 'Rotterdam',
+      incoterms,
+      loadingPlace,
+      unloadingPlace,
     }));
   }, [direction, openedQuote]);
 
@@ -201,7 +208,9 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
       validity: toText(restoredQuoteDetails.validity) || openedQuote.validity,
     });
     setCity(toText(formState.city));
-    setContainerType(toText(formState.containerType) === '40ft' ? '40ft' : '20ft');
+    setContainerType((containerTypeOptions.find(option => option.value === formState.containerType)?.value ?? '20ft') as ContainerType);
+    setThcCarrier(toText(formState.thcCarrier));
+    setSavedThc(typeof formState.thcAmount === 'number' ? formState.thcAmount : undefined);
     setWeightCategory(toText(formState.weightCategory) === 'over18t' ? 'over18t' : 'under18t');
     setTerminal(['euromax', 'delta', 'botlek'].includes(toText(formState.terminal)) ? toText(formState.terminal) as FclTerminal : 'euromax');
     setPickupVisitSurcharge(toText(formState.pickupVisitSurcharge) as FclVisitSurcharge || 'none');
@@ -230,6 +239,8 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
     setDropoffVisitSurcharge('none');
     setDieselPercentage(centralSurcharges.dieselPercentage);
     setOceanFreight('');
+    setThcCarrier('');
+    setSavedThc(undefined);
     setCustomsSelected(false);
     setGensetSelected(false);
     setAdrSelected(false);
@@ -255,6 +266,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
         gensetSelected,
         marginPercentage: toNumber(marginPercentage),
         oceanFreight: toNumber(oceanFreight),
+        thcAmount: thcCarrier ? thcAmount : 0,
         terminal,
         dropoffVisitSurcharge,
         pickupVisitSurcharge,
@@ -270,6 +282,8 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
       isImport,
       marginPercentage,
       oceanFreight,
+      thcCarrier,
+      thcAmount,
       terminal,
       dropoffVisitSurcharge,
       pickupVisitSurcharge,
@@ -277,15 +291,15 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
     ],
   );
 
-  const hasRate = Boolean(calculation.rateRow);
+  const hasRate = Boolean(calculation.rateRow) && !missingThc;
   const visibleQuoteStatus =
     quoteStatus === 'Verlopen' && getQuoteValidityInfo(quoteDetails.validity, quoteStatus).daysUntilExpiry !== undefined
       ? getQuoteValidityInfo(quoteDetails.validity, quoteStatus).daysUntilExpiry! >= 0
         ? 'Open'
         : quoteStatus
       : quoteStatus;
-  const quoteLoadingPlace = quoteDetails.loadingPlace || (isImport ? 'Rotterdam' : city);
-  const quoteUnloadingPlace = quoteDetails.unloadingPlace || (isImport ? city : 'Rotterdam');
+  const quoteLoadingPlace = quoteDetails.loadingPlace || 'Rotterdam';
+  const quoteUnloadingPlace = quoteDetails.unloadingPlace || (isImport ? city : '');
   const resultRows = [
     { label: 'Richting', value: direction === 'import' ? 'Import' : 'Export' },
     { label: 'Plaatsnaam', value: calculation.city || '-' },
@@ -294,7 +308,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
       label: 'Tariefschijf',
       value: calculation.rateRow ? `t/m ${formatNumber(calculation.rateRow.maxKm, 0)} km` : '-',
     },
-    { label: 'Containertype', value: containerType === '20ft' ? '20ft' : '40ft' },
+    { label: 'Containertype', value: containerType.toUpperCase() },
     ...(containerType === '20ft'
       ? [
           {
@@ -307,6 +321,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
       ? [{ label: 'Tariefbasis', value: `${calculation.ratedContainerType}-tarief` }]
       : []),
     { label: 'Zeevracht', value: formatCurrency(calculation.oceanFreight) },
+    ...(thcCarrier ? [{ label: 'THC ' + thcCarrier, value: thcAmount === undefined ? 'Niet ingesteld' : formatCurrency(thcAmount) }] : []),
     {
       label: 'Kaal transporttarief',
       value: hasRate ? formatCurrency(calculation.baseTransportRate) : '-',
@@ -353,6 +368,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
       return 'Vul minimaal Klantnaam, Incoterms en Geldig t/m in.';
     }
 
+    if (missingThc) return thcError || 'Stel eerst het THC-tarief voor deze rederij en dit containertype in.';
     if (!hasRate) {
       return 'De offerte kan nog niet worden verwerkt omdat er geen FCL-tarief is gevonden.';
     }
@@ -421,6 +437,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             dieselCharge: calculation.dieselCharge,
             km: calculation.km,
             oceanFreight: calculation.oceanFreight,
+            thcAmount: thcCarrier ? thcAmount : 0,
             portbaseCharge: calculation.portbaseCharge,
             profit: calculation.profit,
             salesPrice: calculation.salesPrice,
@@ -439,6 +456,8 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             gensetSelected,
             marginPercentage,
             oceanFreight,
+            thcCarrier,
+            thcAmount: thcCarrier ? thcAmount : undefined,
             pickupVisitSurcharge,
             quoteDetails: {
               ...quoteDetails,
@@ -512,7 +531,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             label="Laadhaven"
             name="loadingPlace"
             onChange={(event) => updateQuoteDetails('loadingPlace', event.target.value)}
-            placeholder={isImport ? 'Rotterdam' : 'Bijv. Rotterdam'}
+            placeholder="Rotterdam"
             type="text"
             value={quoteDetails.loadingPlace}
           />
@@ -520,7 +539,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             label="Loshaven"
             name="unloadingPlace"
             onChange={(event) => updateQuoteDetails('unloadingPlace', event.target.value)}
-            placeholder={isImport ? 'Bijv. Rotterdam' : 'Rotterdam'}
+            placeholder={isImport ? 'Bijv. Rotterdam' : undefined}
             type="text"
             value={quoteDetails.unloadingPlace}
           />
@@ -561,10 +580,16 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
           <SelectField
             label="Containertype"
             name="containerType"
-            onChange={(event) => setContainerType(event.target.value as ContainerType)}
+            onChange={(event) => { setContainerType(event.target.value as ContainerType); setSavedThc(undefined); }}
             options={containerTypeOptions}
             value={containerType}
           />
+          <SelectField label="THC-rederij" name="thcCarrier" value={thcCarrier}
+            options={[{ value: '', label: 'Geen THC' }, ...shippingLines]}
+            onChange={event => { setThcCarrier(event.target.value); setSavedThc(undefined); }} />
+          {thcCarrier && <label className="field"><span>THC per container</span>
+            <output>{thcAmount === undefined ? thcError || 'Tarief instellen bij Instellingen' : formatCurrency(thcAmount)}</output>
+          </label>}
           {containerType === '20ft' ? (
             <SelectField
               label="Gewicht"
