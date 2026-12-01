@@ -170,7 +170,6 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
       (validity ? ' ' + t('Geldig tot en met ', 'Valid up to and including ') + validity + '.' : ''),
   ].filter((term): term is string => typeof term === 'string');
   const fenex = t('Team Freight Forwarding B.V. verricht haar werkzaamheden uitsluitend in de hoedanigheid van expediteur. Op al haar activiteiten en diensten zijn de meest recente FENEX-voorwaarden van toepassing. Deze voorwaarden worden op verzoek kosteloos toegezonden en zijn tevens raadpleegbaar via de website van FENEX.', 'Team Freight Forwarding B.V. acts exclusively as a freight forwarder. The latest FENEX conditions apply to all its activities and services. A copy is available free of charge on request. The conditions can also be consulted on the FENEX website.');
-  const employeeName = (data.employee ?? '').split(' · ')[0].trim();
   const customerDetails=[d.contact,d.address,d.postalCity,d.country].map(e).filter(Boolean).join('<br>');
   const foot=(lines:string[])=>JSON.stringify(lines.join('|')).replaceAll('|','\\A ');
   const continuation = JSON.stringify([title, clean(data.quoteNumber)].filter(Boolean).join('  ·  ')).replaceAll('<', '\\3c ');
@@ -181,9 +180,8 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
   `
 @page {@top-left{content:${continuation};font:9pt Arial;color:#194e72;vertical-align:middle}}
 @page:first {@top-left{content:none}}
-.terms-and-closing{break-before:page;padding-top:5mm;font-size:10.5pt;line-height:1.55}
-.terms-and-closing h2{font-size:19pt;margin:0 0 6mm;padding-bottom:3mm;border-bottom:.7pt solid #4d86ad}
-.signature{break-inside:avoid}
+.terms-page{break-before:page;padding-top:5mm;font-size:10.5pt;line-height:1.55}
+.terms-page h2{font-size:19pt;margin:0 0 6mm;padding-bottom:3mm;border-bottom:.7pt solid #4d86ad}
 p{orphans:3;widows:3}
 /* Anchor the repeating artwork to the bottom of each printable area. */
 .letterhead{position:fixed;bottom:0;left:0;right:0;height:32mm;pointer-events:none;z-index:-1;background:url("${quoteShip}") right bottom 1mm / 100% auto no-repeat;opacity:.72}
@@ -234,13 +232,12 @@ ul{margin:1mm 0;padding-left:4mm}
 li{margin-bottom:3mm;padding-left:1mm}
 li::marker{color:#3978a0}
 .fenex{margin-top:14mm;padding-top:3mm;border-top:.5pt solid #d6e1e8;break-inside:avoid}
-.closing{margin-top:6mm}
 header strong{display:block;margin-bottom:1mm}
 </style>`+
   '<div class="letterhead" aria-hidden="true"></div><header><div>'+logo+'</div><aside><strong>Team Freight Forwarding B.V.</strong>'+meta+'</aside></header>'+banner+'<div class="pair">'+section(t('Transporttraject','Transport route'),(stops ? '<div class="stops">'+stops+'</div>' : '')+routeInfo)+section(t('Referenties','References'),refs)+'</div>'+
   (e(d.customerDescription) ? section(t('Omschrijving','Description'),'<p class="description">'+e(d.customerDescription)+'</p>') : '')+
   section(t('Klantgegevens','Customer details'),customerDetails)+section(t('Zending','Shipment'),cargo)+
   section(t('Aangeboden tarief','Freight offer'),(items.length?'<p>'+t('Inbegrepen','Included')+': '+items.join(' · ')+'</p>':'')+table([t('Omschrijving','Description'),t('Aantal','Quantity'),t('Eenheidsprijs','Unit price'),t('Totaal','Total')],(data.saleLines ?? []).map(l=>[l.description,l.quantity,l.unitPrice,l.total]))+'<div class="rate-summary"><div class="total"><div>'+t('Transporttarief','Transport rate')+'</div><strong>'+e(data.salesPrice)+'</strong></div><p class="terms-reference">'+t('Zie de volgende pagina voor de voorwaarden.', 'Please see the next page for the terms and conditions.')+'</p></div>')+
-  '<div class="terms-and-closing">'+section(t('Voorwaarden','Terms and conditions'),'<ul>'+terms.map(v=>'<li>'+e(v)+'</li>').join('')+'</ul><p class="fenex"><em>'+e(fenex)+'</em></p>')+
-  '<div class="signature"><p class="closing">'+t('Wij vertrouwen erop u hiermee een passend voorstel te hebben gedaan en vernemen graag of wij dit transport voor u mogen verzorgen.','We trust this quotation meets your requirements and look forward to the opportunity to handle your shipment.')+'</p>'+ (employeeName && !employeeName.includes('@')?'<p>'+e(employeeName)+'</p>':'')+'</div></div></html>';
+  '<div class="terms-page">'+section(t('Voorwaarden','Terms and conditions'),'<ul>'+terms.map(v=>'<li>'+e(v)+'</li>').join('')+'</ul><p class="fenex"><em>'+e(fenex)+'</em></p>')+
+  '</div></html>';
 }
