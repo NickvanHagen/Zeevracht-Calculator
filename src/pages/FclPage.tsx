@@ -602,17 +602,35 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
             type="date"
             value={quoteDetails.validity}
           />
-          <InputField label="Omschrijving op klantofferte" name="customerDescription" value={quoteDetails.customerDescription ?? ''} onChange={event=>updateQuoteDetails('customerDescription',event.target.value)} />
-          <label className="field quote-note" htmlFor="fcl-quote-note">
-            <span>Opmerking / omschrijving (intern)</span>
-            <textarea
-              id="fcl-quote-note"
-              name="quoteNote"
-              onChange={(event) => updateQuoteDetails('note', event.target.value)}
-              rows={3}
-              value={quoteDetails.note}
+          {quoteDetails.incoterms === 'EXW' && (
+            <InputField
+              label="Laadadres (EXW)"
+              name="loadingAddress"
+              onChange={(event) => updateQuoteDetails('loadingAddress', event.target.value)}
+              placeholder="Straat, postcode, plaats en land"
+              value={quoteDetails.loadingAddress}
             />
-          </label>
+          )}
+          <div className="quote-notes">
+            <label className="field">
+              <span>Omschrijving op klantofferte</span>
+              <textarea
+                name="customerDescription"
+                rows={3}
+                onChange={(event) => updateQuoteDetails('customerDescription', event.target.value)}
+                value={quoteDetails.customerDescription ?? ''}
+              />
+            </label>
+            <label className="field">
+              <span>Opmerking / omschrijving (intern)</span>
+              <textarea
+                name="quoteNote"
+                rows={3}
+                onChange={(event) => updateQuoteDetails('note', event.target.value)}
+                value={quoteDetails.note}
+              />
+            </label>
+          </div>
           </form>
         </SectionCard>
         <SectionCard

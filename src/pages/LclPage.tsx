@@ -828,17 +828,26 @@ export function LclPage({
               type="date"
               value={quoteDetails.validity}
             />
-            <InputField label="Omschrijving op klantofferte" name="customerDescription" value={quoteDetails.customerDescription ?? ''} onChange={event=>updateQuoteDetails('customerDescription',event.target.value)} />
-          <label className="field quote-note" htmlFor="quote-note">
-              <span>Opmerking / omschrijving (intern)</span>
-              <textarea
-                id="quote-note"
-                name="quoteNote"
-                onChange={(event) => updateQuoteDetails('note', event.target.value)}
-                rows={3}
-                value={quoteDetails.note}
-              />
-            </label>
+            <div className="quote-notes">
+              <label className="field">
+                <span>Omschrijving op klantofferte</span>
+                <textarea
+                  name="customerDescription"
+                  rows={3}
+                  onChange={(event) => updateQuoteDetails('customerDescription', event.target.value)}
+                  value={quoteDetails.customerDescription ?? ''}
+                />
+              </label>
+              <label className="field">
+                <span>Opmerking / omschrijving (intern)</span>
+                <textarea
+                  name="quoteNote"
+                  rows={3}
+                  onChange={(event) => updateQuoteDetails('note', event.target.value)}
+                  value={quoteDetails.note}
+                />
+              </label>
+            </div>
           </form>
           {exportTariffWarning ? (
             <div className="notice-list compact-notice">

@@ -526,8 +526,6 @@ h1 {
   align-items: end;
 }
 .import-calculator .field, .import-calculator input, .import-calculator select { min-width: 0; }
-.import-calculator .quote-note { grid-column: auto; }
-.import-calculator .quote-note textarea { height: 38px; min-height: 38px; }
 .import-calculator output, .import-subtotal {
   background: color-mix(in srgb, var(--accent) 7%, var(--card-bg));
   border-radius: 4px;
@@ -768,8 +766,11 @@ h1 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.quote-note {
-  grid-column: span 2;
+.quote-notes {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: inherit;
 }
 
 .table-note {
@@ -2526,8 +2527,8 @@ button.stat-card {
   }
 
   .quote-form,
-  .quote-note {
-    grid-column: auto;
+  .quote-notes {
+    grid-template-columns: 1fr;
   }
 
   .shipment-live-metrics {
