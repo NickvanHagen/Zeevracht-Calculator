@@ -340,14 +340,10 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
     <InputField label={label} name={key} type={props.type ?? 'number'} min="0" step={props.step ?? '0.01'}
       value={extras[key] ?? props.fallback ?? ''} onChange={e=>change(key,e.target.value)} />
   );
-  const subtotal = (name:string,amount:number,valid=true) => <p className="import-subtotal">Totaal {name} <strong>{valid ? formatCurrency(amount) : 'Tarief ontbreekt'}</strong></p>;
   const importRows = [
     ['Zeevracht (incl. THC)',seaRows,seaTotal], ['Douane',customsRows,customsTotal], ['Transport',roadRows,roadTotal]
   ] as const;
-  const sectionTotals = Object.fromEntries(importRows.map(([name,, amount], index) => {
-    const complete = [!missingThc && fx > 0 && validQty, validCustoms, validQty && (!!unit.rateRow || !!extras.base)][index];
-    return [name, complete ? formatCurrency(amount) : 'Onvolledig'];
-  }));
+
   const visibleQuoteStatus =
     quoteStatus === 'Verlopen' && getQuoteValidityInfo(quoteDetails.validity, quoteStatus).daysUntilExpiry !== undefined
       ? getQuoteValidityInfo(quoteDetails.validity, quoteStatus).daysUntilExpiry! >= 0
@@ -558,9 +554,9 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
   };
 
   return (
-    <div className={isImport ? "page-grid import-calculator" : "page-grid"}>
+    <div className="page-grid">
       <div className="lcl-content">
-        <SectionCard title={isImport ? "① Zending · Basisgegevens" : "Offertegegevens"}>
+        <SectionCard title="Offertegegevens">
           <form className="form-grid quote-form">
           <InputField
             label="Klantnaam *"
@@ -623,74 +619,10 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
               value={quoteDetails.note}
             />
           </label>
-          {isImport && <>
-          {field('quantity','Aantal containers',{fallback:'1',step:'1'})}
-          <SelectField
-            label="Containertype"
-            name="containerType"
-            onChange={(event) => { setContainerType(event.target.value as ContainerType); setSavedThc(undefined); }}
-            options={containerTypeOptions}
-            value={containerType}
-          />
-          {containerType === '20ft' ? (
-            <SelectField
-              label="Gewicht"
-              name="weightCategory"
-              onChange={(event) => setWeightCategory(event.target.value as FclWeightCategory)}
-              options={weightCategoryOptions}
-              value={weightCategory}
-            />
-          ) : null}
-
-          {field('number','Containernummer (optioneel)',{type:'text'})}
-          <NumberInput label="Brutogewicht per container (kg)" value={extras.gross ?? ''} onChange={e=>{change('gross',e.target.value); setWeightCategory(Number(e.target.value)>=18000 ? 'over18t':'under18t');}} />
-            <Checkbox
-              checked={adrSelected}
-              label={`ADR (${formatCurrency(jgtFixedSurcharges.defaultAdr)})`}
-              name="adr"
-              onChange={(event) => setAdrSelected(event.target.checked)}
-            />
-
-          </>}
           </form>
         </SectionCard>
-        {isImport && <>
-          <SectionCard title="② Zeevracht"><div className="form-grid">
-          <SelectField label="THC-rederij" name="thcCarrier" value={thcCarrier}
-            options={[{ value: '', label: 'Geen THC' }, ...shippingLines]}
-            onChange={event => { setThcCarrier(event.target.value); setSavedThc(undefined); }} />
-          <NumberInput
-            label="Zeevracht per container"
-            name="oceanFreight"
-            onChange={(event) => setOceanFreight(event.target.value)}
-            placeholder="0,00"
-            value={oceanFreight}
-          />
-
-
-          <SelectField label="Valuta zeevracht" value={extras.currency ?? 'EUR'} options={['EUR','USD'].map(value=>({value,label:value}))} onChange={e=>change('currency',e.target.value)} />
-          {extras.currency==='USD' && field('fx','EUR per USD')}
-          {field('seaExtra','Overige zeevrachttoeslagen per container')}
-          <Checkbox name="included" label="THC inbegrepen" checked={extras.included==='yes'} onChange={e=>change('included',e.target.checked?'yes':'')} />
-          {extras.included!=='yes' && field('manualThc','Handmatige THC per container (EUR)')}
-            <output>THC per container: {thcAmount!==undefined ? formatCurrency(thcAmount) : thcCarrier ? thcError || 'Geen ingesteld tarief' : 'Geen THC'}</output>
-          </div>{subtotal('zeevracht',seaTotal,!missingThc && validQty && fx>0)}</SectionCard>
-          <SectionCard title="③ Douane · Inklaring"><div className="form-grid">
-            <Checkbox
-              checked={customsSelected}
-              label={`${isImport ? 'Inklaring' : 'Uitklaring'} (${formatCurrency(
-                isImport ? customsFees.importClearance : customsFees.exportClearance,
-              )})`}
-              name={isImport ? 'customsImport' : 'customsExport'}
-              onChange={(event) => setCustomsSelected(event.target.checked)}
-            />
-
-          {customsSelected && <>{field('hs','Aantal HS-codes',{fallback:'1',step:'1'})}
-          {n('hs')>1 && field('hsFee','EUR per extra HS-code')}{field('customExtra','Overige douanekosten (EUR)')}</>}
-          </div>{subtotal('douane',customsTotal,validCustoms)}</SectionCard>
-        </>}
         <SectionCard
-          title={isImport ? "④ Transport · Natransport" : "FCL zending"}
+          title="FCL zending"
           description="JGT transporttarief op basis van plaats, kilometers en containertype."
         >
           <form className="form-grid">
@@ -704,7 +636,6 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             type="text"
             value={city}
           />
-          {!isImport && <>
           <SelectField
             label="Containertype"
             name="containerType"
@@ -712,12 +643,6 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             options={containerTypeOptions}
             value={containerType}
           />
-          <SelectField label="THC-rederij" name="thcCarrier" value={thcCarrier}
-            options={[{ value: '', label: 'Geen THC' }, ...shippingLines]}
-            onChange={event => { setThcCarrier(event.target.value); setSavedThc(undefined); }} />
-          {thcCarrier && <label className="field"><span>THC per container</span>
-            <output>{thcAmount === undefined ? thcError || 'Tarief instellen bij Instellingen' : formatCurrency(thcAmount)}</output>
-          </label>}
           {containerType === '20ft' ? (
             <SelectField
               label="Gewicht"
@@ -727,7 +652,6 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
               value={weightCategory}
             />
           ) : null}
-          </>}
           <SelectField
             label="Terminal/toeslagkeuze"
             name="terminal"
@@ -761,18 +685,21 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             placeholder="0"
             value={dieselPercentage}
           />
-          {!isImport && <>
           <NumberInput
-            label="Zeevracht (€)"
+            label={isImport ? "Zeevracht per container (" + (extras.currency || "EUR") + ")" : "Zeevracht (€)"}
             name="oceanFreight"
             onChange={(event) => setOceanFreight(event.target.value)}
             placeholder="0,00"
             value={oceanFreight}
           />
 
-          </>}
+          <SelectField label="THC-rederij" name="thcCarrier" value={thcCarrier}
+            options={[{ value: '', label: 'Geen THC' }, ...shippingLines]}
+            onChange={event => { setThcCarrier(event.target.value); setSavedThc(undefined); }} />
+          {thcCarrier && <label className="field"><span>THC per container</span>
+            <output>{thcAmount === undefined ? thcError || 'Tarief instellen bij Instellingen' : formatCurrency(thcAmount)}</output>
+          </label>}
           <div className="checkbox-group" aria-label="FCL opties">
-          {!isImport && <>
             <Checkbox
               checked={customsSelected}
               label={`${isImport ? 'Inklaring' : 'Uitklaring'} (${formatCurrency(
@@ -781,28 +708,35 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
               name={isImport ? 'customsImport' : 'customsExport'}
               onChange={(event) => setCustomsSelected(event.target.checked)}
             />
-          </>}
             <Checkbox
               checked={gensetSelected}
               label={`Genset (${formatCurrency(jgtFixedSurcharges.defaultGenset)})`}
               name="genset"
               onChange={(event) => setGensetSelected(event.target.checked)}
             />
-          {!isImport && <>
             <Checkbox
               checked={adrSelected}
               label={`ADR (${formatCurrency(jgtFixedSurcharges.defaultAdr)})`}
               name="adr"
               onChange={(event) => setAdrSelected(event.target.checked)}
             />
-          </>}
           </div>
-          {isImport && <>{field('postcode','Postcode',{type:'text'})}
-          <output>Afstand: {unit.km ?? '–'} km · Tariefschijf: {unit.rateRow?.maxKm ?? '–'} km · Kaal tarief: {unit.rateRow ? formatCurrency(unit.baseTransportRate) : '–'}</output>
-          {field('base','Afwijkend kaal tarief per container (EUR)')}{field('roadExtra','Overige kosten per container (EUR)')}</>}
           </form>
-          {isImport && subtotal('transport',roadTotal,!!unit.rateRow || !!extras.base)}
-
+          {isImport && <details className="settings-section">
+            <summary>Aanvullende importgegevens</summary>
+            <div className="form-grid">
+              {field('quantity','Aantal containers',{fallback:'1',step:'1'})}
+              {field('number','Containernummer',{type:'text'})}{field('postcode','Postcode',{type:'text'})}
+              <NumberInput label="Brutogewicht per container (kg)" value={extras.gross ?? ''} onChange={e=>{change('gross',e.target.value);setWeightCategory(Number(e.target.value)>=18000?'over18t':'under18t');}} />
+              <SelectField label="Valuta zeevracht" value={extras.currency ?? 'EUR'} options={['EUR','USD'].map(value=>({value,label:value}))} onChange={e=>change('currency',e.target.value)} />
+              {extras.currency==='USD' && field('fx','EUR per USD')}
+              {field('seaExtra','Overige zeevrachttoeslagen per container')}
+              <Checkbox name="included" label="THC inbegrepen" checked={extras.included==='yes'} onChange={e=>change('included',e.target.checked?'yes':'')} />
+              {extras.included!=='yes' && field('manualThc','Handmatige THC per container (EUR)')}
+              {customsSelected && <>{field('hs','Aantal HS-codes',{fallback:'1',step:'1'})}{n('hs')>1 && field('hsFee','EUR per extra HS-code')}{field('customExtra','Overige douanekosten (EUR)')}</>}
+              {field('base','Afwijkend kaal tarief per container (EUR)')}{field('roadExtra','Overige transportkosten per container (EUR)')}
+            </div>
+          </details>}
           <datalist id="jgt-city-options">
             {jgtCityOptions.map((option) => (
               <option key={option} value={option} />
@@ -837,11 +771,14 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             {saveQuoteError ? <p className="settings-error quote-save-message">{saveQuoteError}</p> : null}
           </>
         }
+        commercialSummary={isImport && <div className="fcl-freight-pair">
+          <div><span>Zeevracht</span><strong>{formatCurrency(seaRows[0][1])}</strong></div>
+          <div><span>THC</span><strong>{missingThc ? 'Tarief ontbreekt' : formatCurrency(seaRows[1][1])}</strong></div>
+        </div>}
         quoteNumber={quoteNumber}
-        sectionTotals={isImport ? sectionTotals : undefined}
-        rows={isImport ? importRows.flatMap(([section,rows])=>[...rows.map(([label,amount])=>({section,label,value:label==='THC' && missingThc ? 'Tarief ontbreekt' : formatCurrency(amount)})),{section,label:'Subtotaal',value:sectionTotals[section]}]) : resultRows}
+        rows={isImport ? importRows.flatMap(([section,rows])=>rows.filter(([label])=>label!=='THC' && label!=='Zeevracht').map(([label,amount])=>({section,label,value:formatCurrency(amount)}))) : resultRows}
         salesPrice={hasRate ? formatCurrency(calculation.salesPrice) : '-'}
-        title={isImport ? "⑤ Resultaat en offerte" : "FCL overzicht"}
+        title="FCL overzicht"
         totalPurchase={hasRate ? formatCurrency(calculation.totalPurchase) : '-'}
       >
         <section className="sales-card">

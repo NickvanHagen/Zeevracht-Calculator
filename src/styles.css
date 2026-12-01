@@ -513,6 +513,13 @@ h1 {
   gap: 16px;
   grid-template-columns: minmax(0, 1fr) 330px;
 }
+.result-top-summary > .fcl-freight-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  grid-column: 1 / -1;
+}
+.fcl-freight-pair strong, .fcl-freight-pair span { display: block; }
 
 .import-calculator .section-heading {
   background: color-mix(in srgb, var(--accent) 8%, var(--card-bg));
