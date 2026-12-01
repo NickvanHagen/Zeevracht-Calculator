@@ -1,11 +1,6 @@
-import {
-  generateLclQuotePdf as generateRawLclQuotePdf,
-  type LclQuoteLanguage,
-  type LclQuotePdfInput,
-} from './lclQuotePdfService';
-
-export type { LclQuoteDetails, LclQuoteLanguage, LclQuotePalletLine } from './lclQuotePdfService';
-
+import { renderLclQuoteHtml, type LclQuotePdfTemplateData } from '../pdf/lclQuotePdfTemplate';
+export type { LclQuotePdfDetails as LclQuoteDetails, LclQuotePdfLanguage as LclQuoteLanguage, LclQuotePdfPalletLine as LclQuotePalletLine } from '../pdf/lclQuotePdfTemplate';
+type Input = Omit<LclQuotePdfTemplateData,'logoDataUrl'> & { logoUrl: string };
 function blobToDataUrl(blob: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -32,61 +27,31 @@ async function assetUrlToDataUrl(assetUrl?: string) {
   return blobToDataUrl(await response.blob());
 }
 
-function getPdfFileName(language: LclQuoteLanguage, quoteNumber?: string) {
-  const base = language === 'en' ? 'lcl-quotation' : 'lcl-offerte';
-  return `${base}${quoteNumber ? `-${quoteNumber}` : ''}.pdf`;
-}
 
-export async function generateLclQuotePdf(input: LclQuotePdfInput) {
+export async function generateLclQuotePdf({logoUrl,...quote}: Input) {
+  const nl = quote.language === 'nl';
   const popup = window.open('', '_blank');
-
-  if (!popup) {
-    window.alert(
-      input.language === 'en'
-        ? 'The PDF could not be opened. Please allow pop-ups for this application.'
-        : 'De PDF kon niet worden geopend. Sta pop-ups toe voor deze applicatie.',
-    );
+  if (!popup) { window.alert(nl ? 'Sta pop-ups toe om de offerte te openen.' : 'Allow pop-ups to open the quotation.'); return; }
+  popup.document.body.textContent = nl ? 'Offerte wordt opgesteld…' : 'Preparing quotation…';
+  let data: LclQuotePdfTemplateData;
+  try {
+    data = {...quote, details:{...quote.details,note:''}, loadMeters:'',
+      shipmentLines:quote.shipmentLines?.map(line=>({...line,dimensions:''})),
+      logoDataUrl:await assetUrlToDataUrl(logoUrl)};
+  } catch {
+    popup.document.body.textContent = nl ? 'Het TFF-logo kon niet worden geladen. Probeer opnieuw.' : 'Unable to load the TFF logo. Please try again.';
     return;
   }
-
-  popup.document.write('<p style="font-family: Arial, sans-serif; color: #17324a;">PDF wordt gemaakt...</p>');
-
   try {
-    const [logoDataUrl, bannerDataUrl] = await Promise.all([
-      assetUrlToDataUrl(input.logoUrl),
-      assetUrlToDataUrl(input.bannerUrl),
-    ]);
-
-    const response = await fetch('/api/generate-lcl-quote-pdf', {
-      body: JSON.stringify({
-        bannerDataUrl,
-        details: input.details,
-        direction: input.direction,
-        language: input.language,
-        loadMeters: input.loadMeters,
-        logoDataUrl,
-        mode: input.mode,
-        palletLines: input.palletLines,
-        quoteNumber: input.quoteNumber,
-        salesPrice: input.salesPrice,
-        shipmentLines: input.shipmentLines,
-      }),
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      method: 'POST',
-    });
-
-    if (!response.ok) {
-      throw new Error(`PDF-route gaf status ${response.status}.`);
-    }
-
-    const pdfBlob = await response.blob();
-    const pdfUrl = URL.createObjectURL(pdfBlob);
-    popup.document.title = getPdfFileName(input.language, input.quoteNumber);
-    popup.location.href = pdfUrl;
-  } catch (error) {
-    console.warn('Server-side PDF generation failed, falling back to raw PDF generator.', error);
-    await generateRawLclQuotePdf({ ...input, targetWindow: popup });
+    const response = await fetch('/api/generate-lcl-quote-pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) throw new Error('PDF generation failed');
+    popup.location.href=URL.createObjectURL(await response.blob());
+  } catch {
+    popup.document.open();
+    popup.document.write(renderLclQuoteHtml(data));
+    popup.document.close();
+    await Promise.all(Array.from(popup.document.images, image=>image.decode().catch(()=>undefined)));
+    popup.focus();
+    popup.print();
   }
 }

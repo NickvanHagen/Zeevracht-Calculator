@@ -10,7 +10,6 @@ import {
   type QuoteStatus,
   type SavedQuote,
 } from '../services/quoteService';
-import quoteHarborBanner from '../assets/quote-harbor-banner.png';
 import tffLogo from '../assets/tff-logo.png';
 import { generateLclQuotePdf, type LclQuoteDetails, type LclQuotePalletLine } from '../services/lclQuotePdfClient';
 import { formatCurrency } from '../utils/formatCurrency';
@@ -241,12 +240,13 @@ const getQuoteDetails = (quote: SavedQuote): LclQuoteDetails => {
     customerName: toText(storedDetails.customerName) || quote.customerName,
     customerReference: toText(storedDetails.customerReference) || quote.customerReference,
     incoterms: toText(storedDetails.incoterms) || quote.incoterms,
-    loadingAddress: toText(storedDetails.loadingAddress),
+    loadingAddress: toText(storedDetails.loadingAddress) || (quote.mode === 'fcl' && quote.direction === 'export' ? toText(quote.payload.formState?.city) : ''),
     loadingPlace: toText(storedDetails.loadingPlace) || quote.loadingPlace,
+    customerDescription: toText(storedDetails.customerDescription),
     note: toText(storedDetails.note),
-    route: '',
+    route: toText(storedDetails.route) || toText(quote.payload.routing),
     tffReference: toText(storedDetails.tffReference) || quote.tffReference,
-    unloadingAddress: toText(storedDetails.unloadingAddress),
+    unloadingAddress: toText(storedDetails.unloadingAddress) || (quote.mode === 'fcl' && quote.direction === 'import' ? toText(quote.payload.formState?.city) : ''),
     unloadingPlace: toText(storedDetails.unloadingPlace) || quote.unloadingPlace,
     validity: toText(storedDetails.validity) || quote.validity,
   };
@@ -265,7 +265,8 @@ const getPalletLines = (quote: SavedQuote): LclQuotePalletLine[] =>
 const getFclShipmentLines = (quote: SavedQuote) => {
   const formState = quote.payload.formState ?? {};
   const city = toText(formState.city);
-  const containerType = toText(formState.containerType) || 'Container';
+  const containerType = toText(formState.containerType);
+  const extra = formState.importDetails as Record<string,string> | undefined;
   const weightCategory = toText(formState.weightCategory);
   const costs = quote.payload.costs as Record<string, unknown> | undefined;
   const km = Number(costs?.km ?? 0);
@@ -273,9 +274,9 @@ const getFclShipmentLines = (quote: SavedQuote) => {
   return [
     {
       dimensions: city ? `${city}${km ? ` / ${formatNumber(km, 0)} km` : ''}` : '-',
-      quantity: '1',
+      quantity: String((formState.importDetails as Record<string,unknown> | undefined)?.quantity ?? 1),
       type: containerType,
-      weightPerItem: weightCategory === 'over18t' ? '18 ton of meer' : weightCategory === 'under18t' ? 'Onder 18 ton' : '-',
+      weightPerItem: Number(extra?.gross)>0 ? Number(extra?.gross).toLocaleString('nl-NL')+' kg' : weightCategory === 'over18t' ? '18 ton of meer' : weightCategory === 'under18t' ? 'Onder 18 ton' : '-',
     },
   ];
 };
@@ -780,8 +781,14 @@ export function QuotesDashboard({ currentUserEmail = '', mode = 'dashboard', onO
   const handleCreatePdf = (quote: SavedQuote) => {
     setOpenMenuQuoteId('');
 
+    const form = quote.payload.formState ?? {};
+    const costs = (quote.payload.costs ?? {}) as Record<string,number>;
     generateLclQuotePdf({
-      bannerUrl: quoteHarborBanner,
+      employee: quote.createdByLabel === 'Onbekend' ? undefined : quote.createdByLabel,
+      quoteDate: quote.createdAt.slice(0,10),
+      transitTime: toText(quote.payload.transitTime),
+      services: (quote.payload.pdfServices ?? {freight:Number(form.oceanFreight)>0,customs:form.customsSelected,road:(costs.transportTotal ?? costs.baseTransportRate)>0,thc:costs.thcAmount>0,dg:form.adrSelected}) as Record<string,boolean>,
+
       details: getQuoteDetails(quote),
       direction: quote.direction,
       language: 'nl',
@@ -793,7 +800,7 @@ export function QuotesDashboard({ currentUserEmail = '', mode = 'dashboard', onO
       mode: quote.mode,
       palletLines: quote.mode === 'lcl' ? getPalletLines(quote) : [],
       quoteNumber: quote.quoteNumber,
-      salesPrice: formatCurrency(quote.salesPrice),
+      salesPrice: quote.salesPrice.toLocaleString("nl-NL",{style:"currency",currency:"EUR",currencyDisplay:"code"}),
       shipmentLines: quote.mode === 'fcl' ? getFclShipmentLines(quote) : undefined,
     });
   };

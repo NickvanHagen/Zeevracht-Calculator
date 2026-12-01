@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Checkbox, InputField, NumberInput, ResultCard, SectionCard, SelectField } from '../components';
-import quoteHarborBanner from '../assets/quote-harbor-banner.png';
 import tffLogo from '../assets/tff-logo.png';
 import { customsFees } from '../config/customsFees';
 import {
@@ -31,6 +30,7 @@ import { isNvoValidityExpired, parseNvoValidity } from '../utils/nvoValidity';
 import { getDateInputValue, getQuoteValidityInfo } from '../utils/quoteValidity';
 
 type LclPageProps = {
+  employee?: string;
   direction: ShipmentDirection;
   newCalculationToken: number;
   nvoExportTariffs?: NvoLclExportTariffSet;
@@ -211,6 +211,7 @@ const TranslateIcon = () => (
 );
 
 export function LclPage({
+  employee,
   direction,
   newCalculationToken,
   nvoExportTariffs,
@@ -377,6 +378,7 @@ export function LclPage({
       incoterms: toText(restoredQuoteDetails.incoterms) || openedQuote.incoterms,
       loadingAddress: toText(restoredQuoteDetails.loadingAddress),
       loadingPlace: toText(restoredQuoteDetails.loadingPlace) || openedQuote.loadingPlace,
+      customerDescription: toText(restoredQuoteDetails.customerDescription),
       note: toText(restoredQuoteDetails.note),
       route: '',
       tffReference: toText(restoredQuoteDetails.tffReference) || openedQuote.tffReference,
@@ -652,6 +654,7 @@ export function LclPage({
     setQuoteDetails((currentDetails) => ({ ...currentDetails, [key]: value }));
   };
 
+  const pdfServices = {freight:oceanFreightAmount>0 || (nvoCalculation?.oceanFreightEur ?? nvoExportCalculation?.oceanFreightEur ?? 0)>0, localDestination:!!(nvoCalculation?.strippingCharges || nvoCalculation?.deliveryOrderFee),localOrigin:!!(nvoExportCalculation?.charges.length || nvoCalculation?.usaImportCharges.length),customs:customsSelected,road:baseRate>0,dg:adrSelected};
   const generateQuote = (language: LclQuoteLanguage) => {
     if (!quoteDetails.customerName.trim() || !quoteDetails.incoterms.trim() || !quoteDetails.validity.trim()) {
       window.alert('Vul minimaal Klantnaam, Incoterms en Geldig t/m in.');
@@ -664,15 +667,18 @@ export function LclPage({
     }
 
     generateLclQuotePdf({
-      bannerUrl: quoteHarborBanner,
-      details: quoteDetails,
+      transitTime: nvoCalculation?.rate.transitTime || nvoExportCalculation?.rate.transitTime,
+      employee,
+      services: pdfServices,
+
+      details: {...quoteDetails,route:quoteDetails.route || nvoExportCalculation?.rate.transshipment || ""},
       direction,
       language,
       loadMeters: `${formatNumber(totals.loadMeters)} ldm`,
       logoUrl: tffLogo,
       palletLines: rows,
       quoteNumber,
-      salesPrice: formatCurrency(salesPrice),
+      salesPrice: salesPrice.toLocaleString(language==='en'?'en-GB':'nl-NL',{style:'currency',currency:'EUR',currencyDisplay:'code'}),
     });
   };
 
@@ -701,6 +707,9 @@ export function LclPage({
         marginPercentage: effectiveMarginPercentage,
         mode: 'lcl',
         payload: {
+          pdfServices,
+          transitTime: nvoCalculation?.rate.transitTime || nvoExportCalculation?.rate.transitTime,
+          routing: quoteDetails.route || nvoExportCalculation?.rate.transshipment,
           costs: {
             customsCharge,
             dieselCharge,
@@ -819,8 +828,9 @@ export function LclPage({
               type="date"
               value={quoteDetails.validity}
             />
-            <label className="field quote-note" htmlFor="quote-note">
-              <span>Opmerking / omschrijving</span>
+            <InputField label="Omschrijving op klantofferte" name="customerDescription" value={quoteDetails.customerDescription ?? ''} onChange={event=>updateQuoteDetails('customerDescription',event.target.value)} />
+          <label className="field quote-note" htmlFor="quote-note">
+              <span>Opmerking / omschrijving (intern)</span>
               <textarea
                 id="quote-note"
                 name="quoteNote"

@@ -44,7 +44,7 @@ try {
     window.settings=()=>root.render(React.createElement(ThcSettings));
     window.showQuote();
     window.testPdfs=[];
-    window.open=()=>({document:{write(){},title:''},location:{href:''}});
+    window.open=()=>({document:{body:{},images:[],open(){},close(){},write(html){window.testPdfs.push(html)}},focus(){},print(){},location:{href:''}});
     const create=URL.createObjectURL.bind(URL);
     URL.createObjectURL=blob=>{if(blob.type==='application/pdf')window.testPdfs.push(blob);return create(blob)};
   });

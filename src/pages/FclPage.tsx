@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Checkbox, InputField, NumberInput, ResultCard, SectionCard, SelectField } from '../components';
-import quoteHarborBanner from '../assets/quote-harbor-banner.png';
 import tffLogo from '../assets/tff-logo.png';
 import { customsFees } from '../config/customsFees';
 import { containerTypeOptions } from '../config/options';
@@ -30,6 +29,7 @@ import { formatNumber } from '../utils/formatNumber';
 import { getDateInputValue, getQuoteValidityInfo } from '../utils/quoteValidity';
 
 type FclPageProps = {
+  employee?: string;
   direction: ShipmentDirection;
   newCalculationToken: number;
   openedQuote?: SavedQuote;
@@ -77,7 +77,7 @@ const createQuoteDetails = (direction: ShipmentDirection): LclQuoteDetails => ({
   validity: '',
 });
 
-export function FclPage({ direction, newCalculationToken, openedQuote }: FclPageProps) {
+export function FclPage({ employee, direction, newCalculationToken, openedQuote }: FclPageProps) {
   const [quoteDetails, setQuoteDetails] = useState<LclQuoteDetails>(() => createQuoteDetails(direction));
   const [city, setCity] = useState('');
   const [containerType, setContainerType] = useState<ContainerType>('20ft');
@@ -210,6 +210,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
       incoterms: toText(restoredQuoteDetails.incoterms) || openedQuote.incoterms,
       loadingAddress: toText(restoredQuoteDetails.loadingAddress),
       loadingPlace: toText(restoredQuoteDetails.loadingPlace) || openedQuote.loadingPlace,
+      customerDescription: toText(restoredQuoteDetails.customerDescription),
       note: toText(restoredQuoteDetails.note),
       route: '',
       tffReference: toText(restoredQuoteDetails.tffReference) || openedQuote.tffReference,
@@ -425,6 +426,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
     return '';
   };
 
+  const pdfServices = {freight: unit.oceanFreight > 0, thc: (thcAmount ?? 0)>0 || (isImport && extras.included==='yes'), customs:customsSelected, road:hasRate, dg:adrSelected};
   const generateQuote = (language: LclQuoteLanguage) => {
     const validationError = validateQuoteInput();
     if (validationError) {
@@ -433,11 +435,15 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
     }
 
     generateLclQuotePdf({
-      bannerUrl: quoteHarborBanner,
+      employee,
+      services: pdfServices,
+
       details: {
         ...quoteDetails,
         loadingPlace: quoteLoadingPlace,
         unloadingPlace: quoteUnloadingPlace,
+        loadingAddress: quoteDetails.loadingAddress || (isImport ? "" : city),
+        unloadingAddress: quoteDetails.unloadingAddress || (isImport ? city : ""),
       },
       direction,
       language,
@@ -446,13 +452,13 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
       mode: 'fcl',
       palletLines: [],
       quoteNumber,
-      salesPrice: formatCurrency(calculation.salesPrice),
+      salesPrice: calculation.salesPrice.toLocaleString(language==='en'?'en-GB':'nl-NL',{style:'currency',currency:'EUR',currencyDisplay:'code'}),
       shipmentLines: [
         {
           dimensions: `${calculation.city || city || '-'} / ${calculation.km ? `${formatNumber(calculation.km, 0)} km` : '-'}`,
           quantity: String(qty),
-          type: `${containerType}${calculation.ratedContainerType !== containerType ? ` (${calculation.ratedContainerType}-tarief)` : ''}`,
-          weightPerItem: weightCategory === 'over18t' ? '18 ton of meer' : 'Onder 18 ton',
+          type: containerType,
+          weightPerItem: isImport && extras.gross ? Number(extras.gross).toLocaleString(language==='nl'?'nl-NL':'en-GB')+' kg' : weightCategory === 'over18t' ? '18 ton of meer' : 'Onder 18 ton',
         },
       ],
     });
@@ -479,6 +485,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
         marginPercentage: calculation.marginPercentage,
         mode: 'fcl',
         payload: {
+          pdfServices,
           costs: {
             ...(isImport ? {seaTotal, customsTotal, roadTotal, breakdown: importRows} : {}),
             baseTransportRate: calculation.baseTransportRate,
@@ -601,8 +608,9 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             type="date"
             value={quoteDetails.validity}
           />
+          <InputField label="Omschrijving op klantofferte" name="customerDescription" value={quoteDetails.customerDescription ?? ''} onChange={event=>updateQuoteDetails('customerDescription',event.target.value)} />
           <label className="field quote-note" htmlFor="fcl-quote-note">
-            <span>Opmerking / omschrijving</span>
+            <span>Opmerking / omschrijving (intern)</span>
             <textarea
               id="fcl-quote-note"
               name="quoteNote"

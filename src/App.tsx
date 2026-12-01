@@ -541,7 +541,7 @@ function App() {
       ) : appView === 'quotes' ? (
         <QuotesDashboard currentUserEmail={currentUser.email} mode="quotes" onOpenQuote={handleOpenQuote} />
       ) : shipmentMode === 'lcl' ? (
-        <LclPage
+        <LclPage employee={[currentUser.name,currentUser.email].filter(Boolean).join(' · ')}
           direction={direction}
           newCalculationToken={newCalculationToken}
           nvoExportTariffs={nvoExportTariffs}
@@ -549,7 +549,7 @@ function App() {
           openedQuote={openedQuote}
         />
       ) : (
-        <FclPage direction={direction} newCalculationToken={newCalculationToken} openedQuote={openedQuote} />
+        <FclPage employee={[currentUser.name,currentUser.email].filter(Boolean).join(' · ')} direction={direction} newCalculationToken={newCalculationToken} openedQuote={openedQuote} />
       )}
     </main>
   );

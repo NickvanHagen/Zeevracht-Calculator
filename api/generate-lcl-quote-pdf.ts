@@ -170,6 +170,7 @@ export default async function handler(req: RequestWithBody, res: ServerResponse)
     });
 
     const page = await browser.newPage();
+    await page.setJavaScriptEnabled(false);
     await page.setContent(html, { waitUntil: 'load' });
     await page.emulateMediaType('print');
 
@@ -181,7 +182,7 @@ export default async function handler(req: RequestWithBody, res: ServerResponse)
 
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'inline; filename="lcl-offerte.pdf"');
+    res.setHeader('Content-Disposition', 'inline; filename="'+(body.mode ?? 'lcl')+'-'+(body.language==='en'?'quotation':'offerte')+'.pdf"');
     res.setHeader('Cache-Control', 'no-store');
     res.end(Buffer.from(pdf));
   } catch (error) {
