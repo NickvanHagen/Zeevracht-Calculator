@@ -96,7 +96,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     ?? matchingRates.find(row => !row.port);
   const thcAmount = imp && extras.included === 'yes' ? 0 : imp && extras.manualThc ? n('manualThc') : savedThc ?? automatic?.amount;
   const missingThc = Boolean(thcCarrier && thcAmount === undefined);
-  const [customsSelected, setCustomsSelected] = useState(false);
+  const [customsSelected, setCustomsSelected] = useState(direction === 'import');
   const [gensetSelected, setGensetSelected] = useState(false);
   const [adrSelected, setAdrSelected] = useState(false);
   const [marginPercentage, setMarginPercentage] = useState('');
@@ -118,7 +118,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   };
 
   useEffect(() => {
-    setCustomsSelected(false);
+    setCustomsSelected(direction === 'import');
   }, [direction]);
 
   useEffect(() => {
@@ -249,7 +249,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     setOceanFreight('');
     setThcCarrier('');
     setSavedThc(undefined);
-    setCustomsSelected(false);
+    setCustomsSelected(direction === 'import');
     setGensetSelected(false);
     setAdrSelected(false);
     setMarginPercentage('');

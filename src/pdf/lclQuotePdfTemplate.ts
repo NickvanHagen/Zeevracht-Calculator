@@ -68,62 +68,6 @@ const typeLabels: Record<LclQuotePdfLanguage, Record<string, string>> = {
   },
 };
 
-const exportTerms = [
-  'Alleen van toepassing op niet-gevaarlijke goederen (general cargo / NON-DG), tenzij anders vermeld.',
-  'Exclusief eventuele douane-inspectiekosten (FYCO), indien van toepassing.',
-  'Exclusief opslagkosten en transportverzekering, tenzij anders vermeld.',
-  'Lokale kosten, inklaring, invoerrechten, belastingen en overige heffingen op bestemming zijn voor rekening van de ontvanger, tenzij anders vermeld.',
-  'Onder voorbehoud van wijzigingen in vaarschema’s, roll-overs, congestie en vertragingen buiten onze invloedssfeer.',
-  'Op al onze werkzaamheden zijn de Nederlandse expeditievoorwaarden (FENEX) van toepassing.',
-];
-
-const importTerms = [
-  'Alleen van toepassing op niet-gevaarlijke goederen (general cargo / NON-DG), tenzij anders vermeld.',
-  'Inklaring inclusief 1 HS-code; iedere extra HS-code wordt belast tegen €13,50 per code.',
-  'Exclusief invoerrechten, BTW en voorschotprovisie van 3% (minimum €25,-), tenzij anders vermeld.',
-  'Exclusief eventuele ontgassings- en douane-inspectiekosten (FYCO), indien van toepassing.',
-  'Exclusief opslagkosten en transportverzekering, tenzij anders vermeld.',
-  'Exclusief demurrage- en detentiekosten, indien van toepassing.',
-  'Onder voorbehoud van wijzigingen in vaarschema’s, roll-overs, congestie en vertragingen buiten onze invloedssfeer.',
-  'Twee uur laden en lossen inbegrepen; daarna €85,- per extra uur.',
-];
-
-const exportTermsEn = [
-  'Only applicable to non-dangerous goods (general cargo / NON-DG), unless stated otherwise.',
-  'Excluding any customs inspection costs (FYCO), if applicable.',
-  'Excluding storage costs and transport insurance, unless stated otherwise.',
-  'Local charges, import customs clearance, import duties, taxes and other charges at destination are for the account of the consignee, unless stated otherwise.',
-  'Subject to changes in sailing schedules, roll-overs, congestion and delays beyond our control.',
-  'All our activities are subject to the Dutch Forwarding Conditions (FENEX).',
-];
-
-const importTermsEn = [
-  'Only applicable to non-dangerous goods (general cargo / NON-DG), unless stated otherwise.',
-  'Import customs clearance includes 1 HS code; each additional HS code will be charged at €13.50 per code.',
-  'Excluding import duties, VAT and disbursement fee of 3% (minimum €25), unless stated otherwise.',
-  'Excluding any degassing and customs inspection costs (FYCO), if applicable.',
-  'Excluding storage costs and transport insurance, unless stated otherwise.',
-  'Excluding demurrage and detention costs, if applicable.',
-  'Subject to changes in sailing schedules, roll-overs, congestion and delays beyond our control.',
-  'Two hours loading and unloading included; thereafter €85 per additional hour.',
-];
-
-const fclTerms = [
-  'Alleen van toepassing op niet-gevaarlijke goederen (general cargo / NON-DG), tenzij anders vermeld.',
-  'Onder voorbehoud van beschikbaarheid, terminalrestricties, congestie en wachttijden buiten onze invloedssfeer.',
-  'Exclusief eventuele douane-inspectiekosten, opslagkosten, demurrage, detention en transportverzekering, tenzij anders vermeld.',
-  'Tol, congestie, Portbase en gekozen toeslagen zijn gebaseerd op de ingevoerde route- en terminalgegevens.',
-  'Op al onze werkzaamheden zijn de Nederlandse expeditievoorwaarden (FENEX) van toepassing.',
-];
-
-const fclTermsEn = [
-  'Only applicable to non-dangerous goods (general cargo / NON-DG), unless stated otherwise.',
-  'Subject to equipment availability, terminal restrictions, congestion and waiting times beyond our control.',
-  'Excluding customs inspection costs, storage, demurrage, detention and transport insurance, unless stated otherwise.',
-  'Toll, congestion, Portbase and selected surcharges are based on the entered route and terminal details.',
-  'All our activities are subject to the Dutch Forwarding Conditions (FENEX).',
-];
-
 function normalizeDisplayText(value: string) {
   return value
     .replaceAll('\u00e2\u20ac\u2122', '’')
@@ -156,19 +100,6 @@ function formatDate(value: string | undefined, language: LclQuotePdfLanguage) {
     year: 'numeric',
   }).format(new Date(`${value}T00:00:00`));
 }
-
-function getTerms(direction: ShipmentDirection, language: LclQuotePdfLanguage, mode: ShipmentMode) {
-  if (mode === 'fcl') {
-    return language === 'en' ? fclTermsEn : fclTerms;
-  }
-
-  if (language === 'en') {
-    return direction === 'import' ? importTermsEn : exportTermsEn;
-  }
-
-  return direction === 'import' ? importTerms : exportTerms;
-}
-
 
 export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
   const nl = data.language === 'nl';
@@ -207,12 +138,32 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
   if(mode==='fcl' && services.dg===false) cargo+='<p>General Cargo / NON-DG</p>';
   if(services.dg) cargo+='<p>'+t('Gevaarlijke goederen','Dangerous goods')+'</p>';
   const items = [services.freight && t('Zeevracht','Ocean freight'),services.localOrigin && t('Lokale kosten laadhaven','Origin charges'),services.localDestination && t('Lokale kosten loshaven','Destination charges'),services.thc && 'Terminal handling (THC)',services.customs && (imp?t('Inklaring','Import customs clearance'):t('Uitklaring','Export customs clearance')),services.road && (imp?t('Natransport','On-carriage'):t('Voortransport','Pre-carriage'))].filter(Boolean);
-  const terms=getTerms(data.direction,data.language,mode).filter((_,i)=>!(i===0 && services.dg) && !(mode==='lcl' && imp && ((i===1 && !services.customs)||(i===7 && !services.road))));
+  const validity = formatDate(d.validity, data.language);
+  const terms = [
+    imp && t('Het tarief is gebaseerd op de huidige USD-wisselkoers. Bij facturering geldt de daadwerkelijke wisselkoers van het schip.', 'The rate is based on the current USD exchange rate. The actual exchange rate applicable to the vessel will be used for invoicing.'),
+    mode === 'lcl' && t('Het tarief is gebaseerd op stapelbare goederen.', 'The rate is based on stackable cargo.'),
+    !services.dg && t('Het tarief geldt uitsluitend voor niet-gevaarlijke goederen (non-DG).', 'The rate applies exclusively to non-dangerous goods (non-DG).'),
+    imp && services.customs && t('Douane-inklaring met één HS-code is inbegrepen. Elke aanvullende HS-code kost € 13,50.', 'Import customs clearance includes one HS code. Each additional HS code is charged at €13.50.'),
+    imp && t('Invoerrechten, btw en de voorschotprovisie van 3% (minimaal € 25,00) zijn uitgesloten.', 'Import duties, VAT and the disbursement fee of 3% (minimum €25.00) are excluded.'),
+    imp && mode === 'lcl' && t('De goederen worden geleverd op europallets. Bij aflevering zonder palletomruil brengen wij € 27,50 per pallet en eenmalig € 3,50 administratiekosten in rekening.', 'Goods are delivered on Euro pallets. If the pallets are not exchanged on delivery, we charge €27.50 per pallet plus a one-off administration fee of €3.50.'),
+    mode === 'fcl' && (imp
+      ? t('Twee uur vrije lostijd is inbegrepen. Daarna geldt een wachttarief van € 85,00 per uur.', 'Two hours of unloading time are included. Additional waiting time is charged at €85.00 per hour.')
+      : t('Twee uur vrije laadtijd is inbegrepen. Daarna geldt een wachttarief van € 85,00 per uur.', 'Two hours of loading time are included. Additional waiting time is charged at €85.00 per hour.')),
+    mode === 'fcl' && (imp
+      ? t('Het tarief is gebaseerd op het lossen van de container op een chassis. Plaatsing op de grond is op aanvraag mogelijk tegen een meerprijs. Het losadres moet te allen tijde goed bereikbaar zijn voor een vrachtauto.', 'The rate assumes that the container is unloaded on its chassis. Ground placement may be arranged at an additional charge. The delivery site must be readily accessible by truck at all times.')
+      : t('Het tarief is gebaseerd op het laden van de container op een chassis. Plaatsing op de grond is op aanvraag mogelijk tegen een meerprijs. Het laadadres moet te allen tijde goed bereikbaar zijn voor een vrachtauto.', 'The rate assumes that the container is loaded on its chassis. Ground placement may be arranged at an additional charge. The loading site must be readily accessible by truck at all times.')),
+    t('Eventuele kosten voor onder meer douane-inspectie, gasmeting, weging, ontgassing, opslag, demurrage en detentie zijn uitgesloten.', 'Any costs for customs inspection, gas testing, weighing, degassing, storage, demurrage and detention, among others, are excluded.'),
+    t('Transportverzekering is uitgesloten. Heeft uw zending een relatief hoge waarde en beschikt u niet over een doorlopende transportverzekering? Dan adviseren wij u een transportverzekering af te sluiten.', 'Cargo insurance is excluded. If your shipment is of relatively high value and you do not have an open cargo insurance policy, we recommend arranging cargo insurance.'),
+    t('Dit aanbod is onder voorbehoud van beschikbaarheid van het aangeboden tarief, de ruimte en het benodigde materieel.', 'This offer is subject to availability of the quoted rate, space and the required equipment.') +
+      (validity ? ' ' + t('Geldig tot en met ', 'Valid up to and including ') + validity + '.' : ''),
+  ].filter((term): term is string => typeof term === 'string');
+  const fenex = t('Team Freight Forwarding B.V. verricht haar werkzaamheden uitsluitend in de hoedanigheid van expediteur. Op al haar activiteiten en diensten zijn de meest recente FENEX-voorwaarden van toepassing. Deze voorwaarden worden op verzoek kosteloos toegezonden en zijn tevens raadpleegbaar via de website van FENEX.', 'Team Freight Forwarding B.V. acts exclusively as a freight forwarder. The latest FENEX conditions apply to all its activities and services. A copy is available free of charge on request. The conditions can also be consulted on the FENEX website.');
+  const employeeName = (data.employee ?? '').split(' · ')[0].trim();
   const left=[d.customerName,d.contact,d.address,d.postalCity,d.country].map(e).filter(Boolean).join('<br>');
   const foot=(lines:string[])=>JSON.stringify(lines.join('|')).replaceAll('|','\\A ');
   const footStyle='vertical-align:top;padding-top:3mm;border-top:.25mm solid #3978a0;font:8pt/1.45 Arial;color:#294359;white-space:pre-line;width:33%;';
   return '<!doctype html><html lang="'+data.language+'"><meta charset="utf-8"><title>'+title+'</title><style>'+
-  '@page{size:A4;margin:13mm 16mm 31mm;@bottom-left{'+footStyle+'content:'+foot(['Team Freight Forwarding B.V.','Marconiweg 14','8501 XM Joure',t('Nederland','Netherlands')])+'}@bottom-center{'+footStyle+'text-align:left;content:'+foot(['+31 (0)513 745 220','ocean@tfflogistics.com','www.tfflogistics.com'])+'}@bottom-right{'+footStyle+'text-align:right;content:'+foot([t('KvK','CoC')+': 69825033',t('BTW','VAT')+': NL858027550B01','IBAN: NL68 RABO 0162 6354 88','BIC: RABONL2U'])+' "\\A '+t('Pagina','Page')+' " counter(page) " '+t('van','of')+' " counter(pages)}}'+
+  '@page{size:A4;margin:13mm 16mm 31mm;@bottom-left{'+footStyle+'content:'+foot(['Team Freight Forwarding B.V.','Marconiweg 14','8501 XM Joure',t('Nederland','Netherlands')])+'}@bottom-center{'+footStyle+'text-align:left;content:'+foot(['+31 (0)513 745 220','Ocean@tfflogistics.com','www.tfflogistics.com'])+'}@bottom-right{'+footStyle+'text-align:right;content:'+foot([t('KvK','CoC')+': 69825033',t('BTW','VAT')+': NL858027550B01','IBAN: NL68 RABO 0162 6354 88','BIC: RABONL2U'])+' "\\A '+t('Pagina','Page')+' " counter(page) " '+t('van','of')+' " counter(pages)}}'+
   `
 *{box-sizing:border-box}
 body{margin:0;color:#192f45;font:10pt/1.4 Arial,sans-serif;overflow-wrap:anywhere;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -240,13 +191,14 @@ tr,.total,li{break-inside:avoid}
 .total strong{font-size:14pt}
 ul{margin:1mm 0;padding-left:4mm}
 li{margin-bottom:.8mm}
+.fenex{margin-top:2mm;break-inside:avoid}
 .closing{margin-top:4mm}
 header strong{display:block;margin-bottom:1mm}
 </style>`+
   '<header><div>'+logo+'</div><aside><strong>Team Freight Forwarding B.V.</strong>'+meta+'</aside></header><h1>'+title+'</h1><div class="pair">'+section(t('Klant','Customer'),left)+section(t('Referenties','References'),refs)+'</div>'+
   (e(d.customerDescription) ? section(t('Omschrijving','Description'),'<p class="description">'+e(d.customerDescription)+'</p>') : '')+
   section(t('Transport','Transport details'),route)+section(t('Zending','Shipment'),cargo)+
-  section(t('Aangeboden tarief','Freight offer'),(items.length?'<p>'+t('Inbegrepen','Included')+': '+items.join(' · ')+'</p>':'')+table([t('Omschrijving','Description'),t('Aantal','Quantity'),t('Eenheidsprijs','Unit price'),t('Totaal','Total')],(data.saleLines ?? []).map(l=>[l.description,l.quantity,l.unitPrice,l.total]))+'<div class="total"><div>'+t('Totaal aangeboden tarief','Total quoted rate')+'<br><small>'+t('Voor de volledige zending','For the entire shipment')+'</small></div><strong>'+e(data.salesPrice)+'</strong></div>')+
-  section(t('Voorwaarden','Terms and conditions'),'<ul>'+terms.map(v=>'<li>'+e(v)+'</li>').join('')+'</ul>')+
-  '<p class="closing">'+t('Wij vertrouwen erop u hiermee een passend voorstel te hebben gedaan en vernemen graag of wij dit transport voor u mogen verzorgen.','We trust this quotation meets your requirements and look forward to the opportunity to handle your shipment.')+'</p>'+ (e(data.employee)?'<p>'+e(data.employee)+'</p>':'')+'</html>';
+  section(t('Aangeboden tarief','Freight offer'),(items.length?'<p>'+t('Inbegrepen','Included')+': '+items.join(' · ')+'</p>':'')+table([t('Omschrijving','Description'),t('Aantal','Quantity'),t('Eenheidsprijs','Unit price'),t('Totaal','Total')],(data.saleLines ?? []).map(l=>[l.description,l.quantity,l.unitPrice,l.total]))+'<div class="total"><div>'+t('Transporttarief','Transport rate')+'</div><strong>'+e(data.salesPrice)+'</strong></div>')+
+  section(t('Voorwaarden','Terms and conditions'),'<ul>'+terms.map(v=>'<li>'+e(v)+'</li>').join('')+'</ul><p class="fenex"><em>'+e(fenex)+'</em></p>')+
+  '<p class="closing">'+t('Wij vertrouwen erop u hiermee een passend voorstel te hebben gedaan en vernemen graag of wij dit transport voor u mogen verzorgen.','We trust this quotation meets your requirements and look forward to the opportunity to handle your shipment.')+'</p>'+ (employeeName && !employeeName.includes('@')?'<p>'+e(employeeName)+'</p>':'')+'</html>';
 }

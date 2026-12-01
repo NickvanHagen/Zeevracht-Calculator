@@ -221,7 +221,7 @@ export function LclPage({
   const isImport = direction === 'import';
   const [quoteDetails, setQuoteDetails] = useState<LclQuoteDetails>(() => createQuoteDetails(direction));
   const [rows, setRows] = useState<PalletRow[]>([createPalletRow()]);
-  const [customsSelected, setCustomsSelected] = useState(false);
+  const [customsSelected, setCustomsSelected] = useState(direction === 'import');
   const [adrSelected, setAdrSelected] = useState(false);
   const [oceanFreight, setOceanFreight] = useState('');
   const [marginPercentage, setMarginPercentage] = useState('');
@@ -281,7 +281,7 @@ export function LclPage({
   };
 
   useEffect(() => {
-    setCustomsSelected(false);
+    setCustomsSelected(direction === 'import');
   }, [direction]);
 
   useEffect(() => {
@@ -418,7 +418,7 @@ export function LclPage({
 
     setQuoteDetails(createQuoteDetails(direction));
     setRows([createPalletRow()]);
-    setCustomsSelected(false);
+    setCustomsSelected(direction === 'import');
     setAdrSelected(false);
     setOceanFreight('');
     setMarginPercentage('');
