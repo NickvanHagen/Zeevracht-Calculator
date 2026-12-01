@@ -120,7 +120,7 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
   const title = t('Zeevrachtofferte','Ocean freight quotation')+' – '+mode.toUpperCase()+' '+(imp?'Import':'Export');
   const origin = e(d.loadingPlace);
   const destination = e(d.unloadingPlace);
-  const routeTitle = origin && destination ? origin+' → '+destination : '';
+  const routeTitle = origin && destination ? origin+' <span class="route-arrow" aria-hidden="true"></span> '+destination : '';
   const customer = e(d.customerName);
   const banner = '<div class="route-banner"><div class="route-copy">'+
     (routeTitle ? '<p class="quote-type">'+title+'</p>' : '')+
@@ -196,6 +196,8 @@ header .row{justify-content:flex-end}
 .route-banner{position:relative;isolation:isolate;background:#e6f3fa;padding:5mm 6mm;margin:3mm 0 7mm;break-inside:avoid}
 .route-banner::after{content:"";position:absolute;inset:0 0 0 auto;width:37%;background:url("${quoteGlobe}") right 22% / 100% auto no-repeat;z-index:-1}
 .route-copy{max-width:70%}
+.route-arrow{display:inline-block;position:relative;width:.95em;height:.1em;background:currentColor;vertical-align:.28em;margin:0 .12em}
+.route-arrow::after{content:"";position:absolute;right:0;top:50%;width:.36em;height:.36em;border-top:.1em solid;border-right:.1em solid;transform:translateY(-50%) rotate(45deg)}
 .route-copy h1{font-size:23pt;line-height:1.13;color:#123650;margin:1.5mm 0}
 .route-copy p{margin:0;color:#274d68}
 .quote-type{font-weight:bold;font-size:10pt}
