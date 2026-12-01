@@ -514,6 +514,35 @@ h1 {
   grid-template-columns: minmax(0, 1fr) 330px;
 }
 
+.import-calculator .section-heading {
+  background: color-mix(in srgb, var(--accent) 8%, var(--card-bg));
+  margin: -16px -16px 12px;
+  padding: 10px 16px;
+  border-radius: 8px 8px 0 0;
+}
+.import-calculator .form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  align-items: end;
+}
+.import-calculator .field, .import-calculator input, .import-calculator select { min-width: 0; }
+.import-calculator .quote-note { grid-column: auto; }
+.import-calculator .quote-note textarea { height: 38px; min-height: 38px; }
+.import-calculator output, .import-subtotal {
+  background: color-mix(in srgb, var(--accent) 7%, var(--card-bg));
+  border-radius: 4px;
+  padding: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.import-subtotal { margin: 12px 0 0; text-align: right; }
+.import-subtotal strong { color: var(--accent); margin-left: 12px; }
+.import-calculator .result-card { display: flex; flex-direction: column; min-width: 0; }
+.import-calculator .result-sections { order: 1; }
+.import-calculator .result-top-summary { order: 2; }
+.import-calculator .sales-card { order: 3; }
+.import-calculator .result-primary-actions { order: 4; }
+.import-group-total { float: right; color: var(--accent); margin-left: 8px; }
+
 .lcl-layout {
   grid-template-columns: minmax(0, 1fr) 320px;
 }

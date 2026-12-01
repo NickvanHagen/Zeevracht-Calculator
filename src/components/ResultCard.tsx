@@ -11,6 +11,7 @@ type ResultCardProps = {
   title: string;
   totalPurchase?: string;
   rows: ResultLine[];
+  sectionTotals?: Record<string, string>;
 };
 
 const sectionLabels: Record<string, string> = {
@@ -32,6 +33,7 @@ export function ResultCard({
   title,
   totalPurchase,
   rows,
+  sectionTotals,
 }: ResultCardProps) {
   const primaryLabels = ['Laadmeters', 'Werkelijk gewicht', 'Betalend gewicht'];
   const primaryRows = rows.filter((row) => primaryLabels.includes(row.label));
@@ -85,7 +87,7 @@ export function ResultCard({
       <div className="result-sections">
         {groupedRows.map((group) => (
           <details className="result-section" key={group.section} open={defaultOpenSections.has(group.section)}>
-            <summary>{group.section}</summary>
+            <summary>{group.section}{sectionTotals && <strong className="import-group-total">{sectionTotals[group.section]}</strong>}</summary>
             <div className="summary-list">
               {group.rows.map((row) => (
                 <SummaryRow emphasis={row.emphasis} key={`${group.section}-${row.label}`} label={row.label} value={row.value} />

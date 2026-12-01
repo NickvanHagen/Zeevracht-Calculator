@@ -4,7 +4,7 @@ import quoteHarborBanner from '../assets/quote-harbor-banner.png';
 import tffLogo from '../assets/tff-logo.png';
 import { customsFees } from '../config/customsFees';
 import { containerTypeOptions } from '../config/options';
-import { shippingLines, useThcRates } from '../services/thc';
+import { normalizePort, shippingLines, useThcRates } from '../services/thc';
 import {
   calculateJgtFcl,
   jgtCityOptions,
@@ -68,12 +68,12 @@ const createQuoteDetails = (direction: ShipmentDirection): LclQuoteDetails => ({
   customerReference: '',
   incoterms: direction === 'import' ? 'FOB' : 'CFR',
   loadingAddress: '',
-  loadingPlace: 'Rotterdam',
+  loadingPlace: direction === 'import' ? '' : 'Rotterdam',
   note: '',
   route: '',
   tffReference: '',
   unloadingAddress: '',
-  unloadingPlace: '',
+  unloadingPlace: direction === 'import' ? 'Rotterdam' : '',
   validity: '',
 });
 
@@ -91,7 +91,20 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
   const { rates: thcRates, error: thcError } = useThcRates();
   const [thcCarrier, setThcCarrier] = useState('');
   const [savedThc, setSavedThc] = useState<number>();
-  const thcAmount = savedThc ?? thcRates.find(row => row.carrier === thcCarrier && row.container_type === containerType)?.amount;
+  const [extras, setExtras] = useState<Record<string,string>>({});
+  const change = (key: string, value: string) => {
+    if (key === 'included' || key === 'manualThc') setSavedThc(undefined);
+    setExtras(prev => ({...prev, [key]:value}));
+  };
+  const n = (key: string) => Math.max(0, Number(extras[key]) || 0);
+  const imp = direction === 'import';
+  const qty = imp ? Number(extras.quantity ?? 1) : 1;
+  const validQty = Number.isSafeInteger(qty) && qty >= 1;
+  const port = normalizePort(quoteDetails.unloadingPlace);
+  const matchingRates = thcRates.filter(row => row.carrier === thcCarrier && row.container_type === containerType);
+  const automatic = (imp && port ? matchingRates.find(row => row.port === port) : undefined)
+    ?? matchingRates.find(row => !row.port);
+  const thcAmount = imp && extras.included === 'yes' ? 0 : imp && extras.manualThc ? n('manualThc') : savedThc ?? automatic?.amount;
   const missingThc = Boolean(thcCarrier && thcAmount === undefined);
   const [customsSelected, setCustomsSelected] = useState(false);
   const [gensetSelected, setGensetSelected] = useState(false);
@@ -106,6 +119,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
   const hasLoadedSurcharges = useRef(false);
   const shouldSaveSurcharges = useRef(false);
   const isImport = direction === 'import';
+  const editedPorts = useRef({ loadingPlace: false, unloadingPlace: false });
 
   const updateDieselPercentage = (value: string) => {
     shouldSaveSurcharges.current = true;
@@ -132,8 +146,8 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
     setQuoteDetails((currentDetails) => ({
       ...currentDetails,
       incoterms,
-      loadingPlace,
-      unloadingPlace,
+      loadingPlace: editedPorts.current.loadingPlace ? currentDetails.loadingPlace : loadingPlace,
+      unloadingPlace: editedPorts.current.unloadingPlace ? currentDetails.unloadingPlace : unloadingPlace,
     }));
   }, [direction, openedQuote]);
 
@@ -207,6 +221,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
       unloadingPlace: toText(restoredQuoteDetails.unloadingPlace) || openedQuote.unloadingPlace,
       validity: toText(restoredQuoteDetails.validity) || openedQuote.validity,
     });
+    setExtras((formState.importDetails ?? {}) as Record<string,string>);
     setCity(toText(formState.city));
     setContainerType((containerTypeOptions.find(option => option.value === formState.containerType)?.value ?? '20ft') as ContainerType);
     setThcCarrier(toText(formState.thcCarrier));
@@ -231,6 +246,8 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
     }
 
     setQuoteDetails(createQuoteDetails(direction));
+    editedPorts.current = { loadingPlace: false, unloadingPlace: false };
+    setExtras({});
     setCity('');
     setContainerType('20ft');
     setWeightCategory('under18t');
@@ -250,9 +267,9 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
     setSavedQuoteId('');
     setSaveQuoteStatus('Nieuwe calculatie gestart.');
     setSaveQuoteError('');
-  }, [centralSurcharges.dieselPercentage, direction, newCalculationToken, openedQuote]);
+  }, [newCalculationToken, openedQuote]);
 
-  const calculation = useMemo(
+  const unit = useMemo(
     () =>
       calculateJgtFcl({
         adrCharge: jgtFixedSurcharges.defaultAdr,
@@ -291,15 +308,54 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
     ],
   );
 
-  const hasRate = Boolean(calculation.rateRow) && !missingThc;
+  const fx = isImport && extras.currency === 'USD' ? n('fx') : 1;
+  const seaRows = [
+    ['Zeevracht', unit.oceanFreight * fx * qty],
+    ['THC', (thcAmount ?? 0) * qty],
+    ['Overige zeevrachttoeslagen', n('seaExtra') * fx * qty],
+  ] as const;
+  const customsRows = [
+    ['Inklaring', unit.customsCharge],
+    ['Extra HS-codes', customsSelected ? Math.max(0, n('hs') - 1) * n('hsFee') : 0],
+    ['Overige douanekosten', customsSelected ? n('customExtra') : 0],
+  ] as const;
+  const base = extras.base ? n('base') : unit.baseTransportRate;
+  const diesel = extras.base ? (base + unit.terminalSurcharge) * Number(dieselPercentage) / 100 : unit.dieselCharge;
+  const roadRows = [
+    ['Kaal transporttarief', base * qty], ['Dieseltoeslag', diesel * qty],
+    ['Terminaltoeslag', unit.terminalSurcharge * qty], ['Tol', unit.toll * qty],
+    ['Bezoektoeslagen', unit.visitSurcharge * qty], ['Congestie', unit.congestionCharge * qty],
+    ['Portbase', unit.portbaseCharge * qty], ['Genset', unit.gensetCharge * qty],
+    ['ADR', unit.adrCharge * qty], ['Overige transportkosten', n('roadExtra') * qty],
+  ] as const;
+  const sum = (rows: ReadonlyArray<readonly [string,number]>) => rows.reduce((acc,row)=>acc+row[1],0);
+  const seaTotal = sum(seaRows), customsTotal = sum(customsRows), roadTotal = sum(roadRows);
+  const totalPurchase = seaTotal + customsTotal + roadTotal;
+  const profit = totalPurchase * unit.marginPercentage / 100;
+  const calculation = isImport ? {...unit, totalPurchase, profit, salesPrice: totalPurchase + profit} : unit;
+  const hsCount = Number(extras.hs ?? '1');
+  const validCustoms = !isImport || !customsSelected || (Number.isInteger(hsCount) && hsCount >= 1 && (hsCount === 1 || !!extras.hsFee));
+  const hasRate = Boolean(calculation.rateRow || (isImport && extras.base)) && !missingThc && validQty && fx > 0 && validCustoms;
+  const field = (key:string,label:string, props: {type?:string; fallback?:string; step?:string} = {}) => (
+    <InputField label={label} name={key} type={props.type ?? 'number'} min="0" step={props.step ?? '0.01'}
+      value={extras[key] ?? props.fallback ?? ''} onChange={e=>change(key,e.target.value)} />
+  );
+  const subtotal = (name:string,amount:number,valid=true) => <p className="import-subtotal">Totaal {name} <strong>{valid ? formatCurrency(amount) : 'Tarief ontbreekt'}</strong></p>;
+  const importRows = [
+    ['Zeevracht (incl. THC)',seaRows,seaTotal], ['Douane',customsRows,customsTotal], ['Transport',roadRows,roadTotal]
+  ] as const;
+  const sectionTotals = Object.fromEntries(importRows.map(([name,, amount], index) => {
+    const complete = [!missingThc && fx > 0 && validQty, validCustoms, validQty && (!!unit.rateRow || !!extras.base)][index];
+    return [name, complete ? formatCurrency(amount) : 'Onvolledig'];
+  }));
   const visibleQuoteStatus =
     quoteStatus === 'Verlopen' && getQuoteValidityInfo(quoteDetails.validity, quoteStatus).daysUntilExpiry !== undefined
       ? getQuoteValidityInfo(quoteDetails.validity, quoteStatus).daysUntilExpiry! >= 0
         ? 'Open'
         : quoteStatus
       : quoteStatus;
-  const quoteLoadingPlace = quoteDetails.loadingPlace || 'Rotterdam';
-  const quoteUnloadingPlace = quoteDetails.unloadingPlace || (isImport ? city : '');
+  const quoteLoadingPlace = quoteDetails.loadingPlace || (isImport ? '' : 'Rotterdam');
+  const quoteUnloadingPlace = quoteDetails.unloadingPlace;
   const resultRows = [
     { label: 'Richting', value: direction === 'import' ? 'Import' : 'Export' },
     { label: 'Plaatsnaam', value: calculation.city || '-' },
@@ -360,6 +416,8 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
     key: TKey,
     value: LclQuoteDetails[TKey],
   ) => {
+    if (key === 'loadingPlace') editedPorts.current.loadingPlace = true;
+    if (key === 'unloadingPlace') editedPorts.current.unloadingPlace = true;
     setQuoteDetails((currentDetails) => ({ ...currentDetails, [key]: value }));
   };
 
@@ -368,6 +426,9 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
       return 'Vul minimaal Klantnaam, Incoterms en Geldig t/m in.';
     }
 
+    if (!validQty || fx <= 0) return 'Vul een positief geheel aantal containers en een geldige koers in.';
+    if (isImport && customsSelected && n('hs') > 1 && !extras.hsFee) return 'Vul het tarief per extra HS-code in.';
+    if (!validCustoms) return 'Vul een positief geheel aantal HS-codes in.';
     if (missingThc) return thcError || 'Stel eerst het THC-tarief voor deze rederij en dit containertype in.';
     if (!hasRate) {
       return 'De offerte kan nog niet worden verwerkt omdat er geen FCL-tarief is gevonden.';
@@ -401,7 +462,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
       shipmentLines: [
         {
           dimensions: `${calculation.city || city || '-'} / ${calculation.km ? `${formatNumber(calculation.km, 0)} km` : '-'}`,
-          quantity: '1',
+          quantity: String(qty),
           type: `${containerType}${calculation.ratedContainerType !== containerType ? ` (${calculation.ratedContainerType}-tarief)` : ''}`,
           weightPerItem: weightCategory === 'over18t' ? '18 ton of meer' : 'Onder 18 ton',
         },
@@ -431,6 +492,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
         mode: 'fcl',
         payload: {
           costs: {
+            ...(isImport ? {seaTotal, customsTotal, roadTotal, breakdown: importRows} : {}),
             baseTransportRate: calculation.baseTransportRate,
             congestionCharge: calculation.congestionCharge,
             customsCharge: calculation.customsCharge,
@@ -447,6 +509,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             visitSurcharge: calculation.visitSurcharge,
           },
           formState: {
+            ...(isImport ? {importDetails: extras} : {}),
             adrSelected,
             city,
             containerType,
@@ -495,9 +558,9 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
   };
 
   return (
-    <div className="page-grid">
+    <div className={isImport ? "page-grid import-calculator" : "page-grid"}>
       <div className="lcl-content">
-        <SectionCard title="Offertegegevens">
+        <SectionCard title={isImport ? "① Zending · Basisgegevens" : "Offertegegevens"}>
           <form className="form-grid quote-form">
           <InputField
             label="Klantnaam *"
@@ -531,14 +594,14 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             label="Laadhaven"
             name="loadingPlace"
             onChange={(event) => updateQuoteDetails('loadingPlace', event.target.value)}
-            placeholder="Rotterdam"
+            placeholder={isImport ? undefined : "Rotterdam"}
             type="text"
             value={quoteDetails.loadingPlace}
           />
           <InputField
             label="Loshaven"
             name="unloadingPlace"
-            onChange={(event) => updateQuoteDetails('unloadingPlace', event.target.value)}
+            onChange={(event) => {updateQuoteDetails('unloadingPlace', event.target.value); setSavedThc(undefined);}}
             placeholder={isImport ? 'Bijv. Rotterdam' : undefined}
             type="text"
             value={quoteDetails.unloadingPlace}
@@ -560,10 +623,74 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
               value={quoteDetails.note}
             />
           </label>
+          {isImport && <>
+          {field('quantity','Aantal containers',{fallback:'1',step:'1'})}
+          <SelectField
+            label="Containertype"
+            name="containerType"
+            onChange={(event) => { setContainerType(event.target.value as ContainerType); setSavedThc(undefined); }}
+            options={containerTypeOptions}
+            value={containerType}
+          />
+          {containerType === '20ft' ? (
+            <SelectField
+              label="Gewicht"
+              name="weightCategory"
+              onChange={(event) => setWeightCategory(event.target.value as FclWeightCategory)}
+              options={weightCategoryOptions}
+              value={weightCategory}
+            />
+          ) : null}
+
+          {field('number','Containernummer (optioneel)',{type:'text'})}
+          <NumberInput label="Brutogewicht per container (kg)" value={extras.gross ?? ''} onChange={e=>{change('gross',e.target.value); setWeightCategory(Number(e.target.value)>=18000 ? 'over18t':'under18t');}} />
+            <Checkbox
+              checked={adrSelected}
+              label={`ADR (${formatCurrency(jgtFixedSurcharges.defaultAdr)})`}
+              name="adr"
+              onChange={(event) => setAdrSelected(event.target.checked)}
+            />
+
+          </>}
           </form>
         </SectionCard>
+        {isImport && <>
+          <SectionCard title="② Zeevracht"><div className="form-grid">
+          <SelectField label="THC-rederij" name="thcCarrier" value={thcCarrier}
+            options={[{ value: '', label: 'Geen THC' }, ...shippingLines]}
+            onChange={event => { setThcCarrier(event.target.value); setSavedThc(undefined); }} />
+          <NumberInput
+            label="Zeevracht per container"
+            name="oceanFreight"
+            onChange={(event) => setOceanFreight(event.target.value)}
+            placeholder="0,00"
+            value={oceanFreight}
+          />
+
+
+          <SelectField label="Valuta zeevracht" value={extras.currency ?? 'EUR'} options={['EUR','USD'].map(value=>({value,label:value}))} onChange={e=>change('currency',e.target.value)} />
+          {extras.currency==='USD' && field('fx','EUR per USD')}
+          {field('seaExtra','Overige zeevrachttoeslagen per container')}
+          <Checkbox name="included" label="THC inbegrepen" checked={extras.included==='yes'} onChange={e=>change('included',e.target.checked?'yes':'')} />
+          {extras.included!=='yes' && field('manualThc','Handmatige THC per container (EUR)')}
+            <output>THC per container: {thcAmount!==undefined ? formatCurrency(thcAmount) : thcCarrier ? thcError || 'Geen ingesteld tarief' : 'Geen THC'}</output>
+          </div>{subtotal('zeevracht',seaTotal,!missingThc && validQty && fx>0)}</SectionCard>
+          <SectionCard title="③ Douane · Inklaring"><div className="form-grid">
+            <Checkbox
+              checked={customsSelected}
+              label={`${isImport ? 'Inklaring' : 'Uitklaring'} (${formatCurrency(
+                isImport ? customsFees.importClearance : customsFees.exportClearance,
+              )})`}
+              name={isImport ? 'customsImport' : 'customsExport'}
+              onChange={(event) => setCustomsSelected(event.target.checked)}
+            />
+
+          {customsSelected && <>{field('hs','Aantal HS-codes',{fallback:'1',step:'1'})}
+          {n('hs')>1 && field('hsFee','EUR per extra HS-code')}{field('customExtra','Overige douanekosten (EUR)')}</>}
+          </div>{subtotal('douane',customsTotal,validCustoms)}</SectionCard>
+        </>}
         <SectionCard
-          title="FCL zending"
+          title={isImport ? "④ Transport · Natransport" : "FCL zending"}
           description="JGT transporttarief op basis van plaats, kilometers en containertype."
         >
           <form className="form-grid">
@@ -577,6 +704,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             type="text"
             value={city}
           />
+          {!isImport && <>
           <SelectField
             label="Containertype"
             name="containerType"
@@ -599,6 +727,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
               value={weightCategory}
             />
           ) : null}
+          </>}
           <SelectField
             label="Terminal/toeslagkeuze"
             name="terminal"
@@ -632,6 +761,7 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             placeholder="0"
             value={dieselPercentage}
           />
+          {!isImport && <>
           <NumberInput
             label="Zeevracht (€)"
             name="oceanFreight"
@@ -640,7 +770,9 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
             value={oceanFreight}
           />
 
+          </>}
           <div className="checkbox-group" aria-label="FCL opties">
+          {!isImport && <>
             <Checkbox
               checked={customsSelected}
               label={`${isImport ? 'Inklaring' : 'Uitklaring'} (${formatCurrency(
@@ -649,20 +781,27 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
               name={isImport ? 'customsImport' : 'customsExport'}
               onChange={(event) => setCustomsSelected(event.target.checked)}
             />
+          </>}
             <Checkbox
               checked={gensetSelected}
               label={`Genset (${formatCurrency(jgtFixedSurcharges.defaultGenset)})`}
               name="genset"
               onChange={(event) => setGensetSelected(event.target.checked)}
             />
+          {!isImport && <>
             <Checkbox
               checked={adrSelected}
               label={`ADR (${formatCurrency(jgtFixedSurcharges.defaultAdr)})`}
               name="adr"
               onChange={(event) => setAdrSelected(event.target.checked)}
             />
+          </>}
           </div>
+          {isImport && <>{field('postcode','Postcode',{type:'text'})}
+          <output>Afstand: {unit.km ?? '–'} km · Tariefschijf: {unit.rateRow?.maxKm ?? '–'} km · Kaal tarief: {unit.rateRow ? formatCurrency(unit.baseTransportRate) : '–'}</output>
+          {field('base','Afwijkend kaal tarief per container (EUR)')}{field('roadExtra','Overige kosten per container (EUR)')}</>}
           </form>
+          {isImport && subtotal('transport',roadTotal,!!unit.rateRow || !!extras.base)}
 
           <datalist id="jgt-city-options">
             {jgtCityOptions.map((option) => (
@@ -699,9 +838,10 @@ export function FclPage({ direction, newCalculationToken, openedQuote }: FclPage
           </>
         }
         quoteNumber={quoteNumber}
-        rows={resultRows}
+        sectionTotals={isImport ? sectionTotals : undefined}
+        rows={isImport ? importRows.flatMap(([section,rows])=>[...rows.map(([label,amount])=>({section,label,value:label==='THC' && missingThc ? 'Tarief ontbreekt' : formatCurrency(amount)})),{section,label:'Subtotaal',value:sectionTotals[section]}]) : resultRows}
         salesPrice={hasRate ? formatCurrency(calculation.salesPrice) : '-'}
-        title="FCL overzicht"
+        title={isImport ? "⑤ Resultaat en offerte" : "FCL overzicht"}
         totalPurchase={hasRate ? formatCurrency(calculation.totalPurchase) : '-'}
       >
         <section className="sales-card">

@@ -10,7 +10,12 @@ export const shippingLines = [
   ['HLCU', 'Hapag Lloyd'], ['ZIMU', 'ZIM Lines'],
 ].map(([value, name]) => ({ value, label: value + ' - ' + name }));
 
-export type ThcRate = { carrier: string; container_type: string; amount: number };
+export type ThcRate = { carrier: string; container_type: string; amount: number; port?: string };
+
+export function normalizePort(port: string) {
+  const key = port.trim().toUpperCase();
+  return ['ROTTERDAM', 'RTM', 'NLRTM'].includes(key) ? 'NLRTM' : key;
+}
 
 export function useThcRates() {
   const [rates, setRates] = useState<ThcRate[]>([]);
@@ -22,9 +27,16 @@ export function useThcRates() {
         setError('Supabase is niet ingesteld.');
         return;
       }
-      const result = await supabase.from('fcl_thc_rates').select('carrier, container_type, amount');
+      const result = await supabase.from('fcl_thc_rates').select('*');
       if (active) {
-        setError(result.error ? 'THC-tarieven konden niet worden geladen.' : '');
+        setError(result.error ? [
+          'THC: ' + result.error.message,
+          result.error.code === 'PGRST205' || result.error.code === '42P01'
+            ? 'Controleer of 002_fcl_thc_rates.sql is uitgevoerd in het Supabase-project van deze app.'
+            : result.error.code === '25006' ? 'Voer 003_fcl_import_thc.sql uit om de alleen-lezencontrole te herstellen.'
+            : result.error.code === '42501' ? 'Controleer de tabelrechten voor authenticated en het TFF-profiel.' : '',
+          result.error.code
+        ].filter(Boolean).join(' ') : '');
         setRates(result.data ?? []);
       }
     }
