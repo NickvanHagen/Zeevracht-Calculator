@@ -9,6 +9,6 @@ await build({
     target: 'node24',
     outDir: 'api',
     emptyOutDir: false,
-    rollupOptions: { output: { entryFileNames: 'generate-lcl-quote-pdf.mjs' } },
+    rollupOptions: { output: { entryFileNames: 'generate-lcl-quote-pdf.js' } },
   },
 });
