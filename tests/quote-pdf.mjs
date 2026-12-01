@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
-import handler from '../api/generate-lcl-quote-pdf.ts';
+import handler from '../api/generate-lcl-quote-pdf.mjs';
 
 const output = 'output/pdf';
 const scratch = 'tmp/pdfs';

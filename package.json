@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && node tools/build-pdf-function.mjs && vite build",
     "preview": "vite preview",
     "test:lcl": "tsc -p tsconfig.test.json && node --experimental-specifier-resolution=node tests/lcl-calculations.test.mjs",
     "test:fcl": "tsc -p tsconfig.test.json && node tests/fcl-jgt.test.mjs",

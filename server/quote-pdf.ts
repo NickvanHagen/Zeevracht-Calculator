@@ -1,7 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { existsSync } from 'node:fs';
-import chromium from '@sparticuz/chromium';
-import puppeteer from 'puppeteer-core';
+import type puppeteer from 'puppeteer-core';
 import {
   renderLclQuoteHtml,
   type LclQuotePdfTemplateData,
@@ -118,7 +117,7 @@ async function getExecutablePath() {
     return localExecutable;
   }
 
-  return chromium.executablePath();
+  return (await import('@sparticuz/chromium')).default.executablePath();
 }
 
 function getLocalChromeExecutable() {
@@ -158,7 +157,8 @@ export default async function handler(req: RequestWithBody, res: ServerResponse)
     }
 
     const html = renderLclQuoteHtml(body);
-    browser = await puppeteer.launch({
+    const [{default: automation}, {default: chromium}] = await Promise.all([import('puppeteer-core'), import('@sparticuz/chromium')]);
+    browser = await automation.launch({
       args: chromium.args,
       defaultViewport: {
         deviceScaleFactor: 1,

@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/generate-lcl-quote-pdf.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "node_modules/@sparticuz/chromium/bin/**"
+    }
+  }
+}
