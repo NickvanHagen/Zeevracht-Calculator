@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ToggleEvent } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from 'recharts';
 import {
   deleteSavedQuote,
@@ -47,6 +47,26 @@ const quoteStatuses: QuoteStatus[] = [
   'Verloren',
   'Verlopen',
 ];
+
+function positionQuoteStatusMenu({ currentTarget: menu, newState }: ToggleEvent<HTMLDivElement>) {
+  if (newState !== 'open' || !menu.previousElementSibling) return;
+
+  const badge = menu.previousElementSibling.getBoundingClientRect();
+  const gutter = 8;
+  const gap = 6;
+  const width = Math.min(184, window.innerWidth - 2 * gutter);
+  const spaceBelow = window.innerHeight - badge.bottom - gap - gutter;
+  const spaceAbove = badge.top - gap - gutter;
+  const openAbove = spaceBelow < 260 && spaceAbove > spaceBelow;
+
+  Object.assign(menu.style, {
+    left: `${Math.max(gutter, Math.min(badge.left, window.innerWidth - width - gutter))}px`,
+    width: `${width}px`,
+    maxHeight: `${Math.max(0, openAbove ? spaceAbove : spaceBelow)}px`,
+    top: openAbove ? 'auto' : `${badge.bottom + gap}px`,
+    bottom: openAbove ? `${window.innerHeight - badge.top + gap}px` : 'auto',
+  });
+}
 
 const normalize = (value: string) => value.trim().toLowerCase();
 
@@ -350,13 +370,26 @@ export function QuotesDashboard({ currentUserEmail = '', mode = 'dashboard', onO
   const [openingQuoteId, setOpeningQuoteId] = useState('');
   const [duplicatingQuoteId, setDuplicatingQuoteId] = useState('');
   const [deleteCandidate, setDeleteCandidate] = useState<SavedQuote | undefined>();
-  const [editingStatusQuoteId, setEditingStatusQuoteId] = useState('');
   const [openMenuQuoteId, setOpenMenuQuoteId] = useState('');
   const [updatingQuoteId, setUpdatingQuoteId] = useState('');
   const [updatingCreatedAtQuoteId, setUpdatingCreatedAtQuoteId] = useState('');
   const [status, setStatus] = useState('Offertes laden...');
   const [error, setError] = useState('');
   const canEditCreatedAt = currentUserEmail.trim().toLowerCase() === 'nick.vanhagen@tfflogistics.com';
+
+  useEffect(() => {
+    const closeStatusMenu = (event: Event) => {
+      const menu = document.querySelector<HTMLElement>('.quote-status-menu:popover-open');
+      if (menu && !(event.target instanceof Node && menu.contains(event.target))) menu.hidePopover();
+    };
+
+    window.addEventListener('scroll', closeStatusMenu, true);
+    window.addEventListener('resize', closeStatusMenu);
+    return () => {
+      window.removeEventListener('scroll', closeStatusMenu, true);
+      window.removeEventListener('resize', closeStatusMenu);
+    };
+  }, []);
 
   const applyQueryToFilters = () => {
     const params = new URLSearchParams(window.location.search);
@@ -706,7 +739,6 @@ export function QuotesDashboard({ currentUserEmail = '', mode = 'dashboard', onO
             : currentQuote,
         ),
       );
-      setEditingStatusQuoteId('');
     } catch (statusError) {
       setError(statusError instanceof Error ? statusError.message : 'Status kon niet worden bijgewerkt.');
     } finally {
@@ -1150,6 +1182,7 @@ export function QuotesDashboard({ currentUserEmail = '', mode = 'dashboard', onO
               const margin = getQuoteMargin(quote);
               const validityInfo = getQuoteValidityInfo(quote.validUntil || quote.validity, quote.status);
               const effectiveStatus = validityInfo.effectiveStatus as QuoteStatus;
+              const statusMenuId = `quote-status-${quote.id}`;
 
               return (
                 <tr key={quote.id}>
@@ -1176,23 +1209,41 @@ export function QuotesDashboard({ currentUserEmail = '', mode = 'dashboard', onO
                   </td>
                   <td>
                     <div className="status-cell compact">
-                      <span className={`quote-status-badge status-${effectiveStatus.toLowerCase().replace(/\s+/g, '-')}`}>
+                      <button
+                        aria-label={`Status van ${quote.quoteNumber} wijzigen, huidig: ${effectiveStatus}`}
+                        className={`quote-status-badge quote-status-trigger status-${effectiveStatus.toLowerCase().replace(/\s+/g, '-')}`}
+                        disabled={Boolean(updatingQuoteId)}
+                        onClick={() => setOpenMenuQuoteId('')}
+                        popoverTarget={statusMenuId}
+                        type="button"
+                      >
                         {effectiveStatus}
-                      </span>
-                      {editingStatusQuoteId === quote.id ? (
-                        <select
-                          aria-label={`Status wijzigen voor ${quote.quoteNumber}`}
-                          disabled={updatingQuoteId === quote.id}
-                          onChange={(event) => void handleStatusChange(quote, event.target.value as QuoteStatus)}
-                          value={quote.status}
-                        >
-                          {quoteStatuses.map((quoteStatus) => (
-                            <option key={quoteStatus} value={quoteStatus}>
-                              {quoteStatus}
-                            </option>
-                          ))}
-                        </select>
-                      ) : null}
+                      </button>
+                      <div
+                        aria-label={`Status kiezen voor ${quote.quoteNumber}`}
+                        className="quote-status-menu"
+                        id={statusMenuId}
+                        onBeforeToggle={positionQuoteStatusMenu}
+                        onToggle={({ currentTarget, newState }) => {
+                          if (newState === 'open') currentTarget.querySelector<HTMLButtonElement>('[aria-current=true]')?.focus({ preventScroll: true });
+                        }}
+                        popover="auto"
+                        role="group"
+                      >
+                        {quoteStatuses.map((quoteStatus) => (
+                          <button
+                            aria-current={quote.status === quoteStatus ? true : undefined}
+                            key={quoteStatus}
+                            onClick={(event) => {
+                              event.currentTarget.closest<HTMLElement>('.quote-status-menu')?.hidePopover();
+                              if (quote.status !== quoteStatus) void handleStatusChange(quote, quoteStatus);
+                            }}
+                            type="button"
+                          >
+                            {quoteStatus}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </td>
                   <td>{formatDisplayName(quote.createdByLabel)}</td>
@@ -1248,15 +1299,6 @@ export function QuotesDashboard({ currentUserEmail = '', mode = 'dashboard', onO
                         </button>
                         {openMenuQuoteId === quote.id ? (
                           <div className="quote-menu-popover">
-                            <button
-                              onClick={() => {
-                                setEditingStatusQuoteId(quote.id);
-                                setOpenMenuQuoteId('');
-                              }}
-                              type="button"
-                            >
-                              Status wijzigen
-                            </button>
                             <button
                               disabled={duplicatingQuoteId === quote.id}
                               onClick={() => void handleDuplicateQuote(quote)}

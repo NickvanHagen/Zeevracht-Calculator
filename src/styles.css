@@ -2169,18 +2169,6 @@ button.stat-card {
   min-width: 132px;
 }
 
-.status-cell select {
-  appearance: none;
-  background: var(--field-bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  color: var(--text);
-  font-size: 0.78rem;
-  font-weight: 800;
-  height: 30px;
-  padding: 0 8px;
-}
-
 .validity-cell,
 .validity-detail {
   display: grid;
@@ -2230,6 +2218,57 @@ button.stat-card {
   line-height: 1;
   padding: 7px 10px;
   width: fit-content;
+}
+
+.quote-status-trigger {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.quote-status-trigger:hover:not(:disabled) {
+  border-color: currentColor;
+}
+
+.quote-status-menu {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  inset: auto;
+  margin: 0;
+  overflow: auto;
+  padding: 4px;
+}
+
+.quote-status-menu:popover-open {
+  display: grid;
+}
+
+.quote-status-menu button {
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  color: var(--text-strong);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  min-height: 32px;
+  padding: 7px 10px;
+  text-align: left;
+}
+
+.quote-status-menu button:hover,
+.quote-status-menu button:focus-visible,
+.quote-status-menu button[aria-current] {
+  background: var(--panel-bg);
+}
+
+.quote-status-menu button[aria-current] {
+  font-weight: 800;
+}
+
+.quote-status-menu button[aria-current]::after {
+  content: "✓";
 }
 
 .status-concept {
