@@ -15,14 +15,13 @@ type ResultCardProps = {
 };
 
 const sectionLabels: Record<string, string> = {
-  Zeevracht: 'NVO kosten',
   Transport: 'Transport',
   Douane: 'Douane',
   'Overige toeslagen': 'Overige toeslagen',
   Totaal: 'Totaal',
 };
 
-const defaultOpenSections = new Set(['NVO kosten', 'Zeevracht (incl. THC)', 'Transport']);
+const defaultOpenSections = new Set(['NVO kosten', 'Zeevracht', 'Zeevracht (incl. THC)', 'Transport']);
 
 export function ResultCard({
   actions,

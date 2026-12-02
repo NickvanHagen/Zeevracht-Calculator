@@ -541,25 +541,25 @@ export function LclPage({
 
   const resultRows = [
     ...(oceanFreightAmount > 0
-      ? [{ label: 'Zeevracht handmatig', section: 'Zeevracht', value: formatCurrency(oceanFreightAmount) }]
+      ? [{ label: 'Zeevracht handmatig', section: 'NVO kosten', value: formatCurrency(oceanFreightAmount) }]
       : []),
     ...(nvoCalculation
       ? [
           {
             label: `NVO ocean freight (${formatNumber(nvoCalculation.chargeableWm)} W/M)`,
-            section: 'Zeevracht',
+            section: 'NVO kosten',
             value: formatCurrency(nvoCalculation.oceanFreightEur),
           },
           ...nvoCalculation.usaImportCharges.map((charge) => ({
             label: charge.label,
-            section: 'Zeevracht',
+            section: 'NVO kosten',
             value: formatCurrency(charge.totalEur),
           })),
           ...(nvoCalculation.strippingCharges
             ? [
                 {
                   label: 'NVO stripping charges',
-                  section: 'Zeevracht',
+                  section: 'NVO kosten',
                   value: formatCurrency(nvoCalculation.strippingCharges.totalEur),
                 },
               ]
@@ -568,7 +568,7 @@ export function LclPage({
             ? [
                 {
                   label: 'NVO Delivery Order fee',
-                  section: 'Zeevracht',
+                  section: 'NVO kosten',
                   value: formatCurrency(nvoCalculation.deliveryOrderFee.amountEur),
                 },
               ]
@@ -579,17 +579,17 @@ export function LclPage({
       ? [
           {
             label: `NVO export ocean freight (${formatNumber(nvoExportCalculation.chargeableWm)} W/M)`,
-            section: 'Zeevracht',
+            section: 'NVO kosten',
             value: formatCurrency(nvoExportCalculation.oceanFreightEur),
           },
           ...nvoExportCalculation.charges.map((charge) => ({
             label: charge.country ? `${charge.label} (${charge.country})` : charge.label,
-            section: 'Zeevracht',
+            section: 'NVO kosten',
             value: formatCurrency(charge.totalEur),
           })),
         ]
       : []),
-    { label: 'Totaal zeevracht', section: 'Zeevracht', value: formatCurrency(effectiveOceanFreightAmount), emphasis: true },
+    { label: 'Totaal zeevracht', section: 'NVO kosten', value: formatCurrency(effectiveOceanFreightAmount), emphasis: true },
     ...(transportSelected ? [
       { label: 'Sluyter tarief', section: 'Transport', value: canCalculate ? formatCurrency(baseRate) : 'Op aanvraag' },
     { label: `Kilometerheffing ${formatNumber(toNumber(roadChargePercentage))}%`, section: 'Transport', value: formatCurrency(roadCharge) },

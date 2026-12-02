@@ -85,21 +85,23 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   const [dieselInput, setDieselInput] = useState<string>();
   const dieselPercentage = toSurchargeInputValue(dieselInput) ?? centralSurcharges.dieselPercentage;
   const [oceanFreight, setOceanFreight] = useState('');
-  const { rates: thcRates, error: thcError } = useThcRates();
+  const isImport = direction === 'import';
+  const { rates: thcRates, error: thcError } = useThcRates(isImport);
   const [thcCarrier, setThcCarrier] = useState('');
   const [savedThc, setSavedThc] = useState<number>();
   const [extras, setExtras] = useState<Record<string,string>>({});
-  const n = (key: string) => direction !== 'import' ? 0 : Math.max(0, Number(extras[key]) || 0);
-  const imp = direction === 'import';
-  const qty = imp ? Number(extras.quantity ?? 1) : 1;
+  const n = (key: string) => isImport ? Math.max(0, Number(extras[key]) || 0) : 0;
+  const qty = isImport ? Number(extras.quantity ?? 1) : 1;
   const validQty = Number.isSafeInteger(qty) && qty >= 1;
   const port = normalizePort(quoteDetails.unloadingPlace);
   const matchingRates = thcRates.filter(row => row.carrier === thcCarrier && row.container_type === containerType);
-  const automatic = (imp && port ? matchingRates.find(row => row.port === port) : undefined)
+  const automatic = (port ? matchingRates.find(row => row.port === port) : undefined)
     ?? matchingRates.find(row => !row.port);
-  const thcAmount = imp && extras.included === 'yes' ? 0 : imp && extras.manualThc ? n('manualThc') : savedThc ?? automatic?.amount;
-  const missingThc = Boolean(thcCarrier && thcAmount === undefined);
-  const [customsSelected, setCustomsSelected] = useState(direction === 'import');
+  const thcAmount = isImport
+    ? extras.included === 'yes' ? 0 : extras.manualThc ? n('manualThc') : savedThc ?? automatic?.amount
+    : undefined;
+  const missingThc = isImport && Boolean(thcCarrier) && thcAmount === undefined;
+  const [customsSelected, setCustomsSelected] = useState(true);
   const [gensetSelected, setGensetSelected] = useState(false);
   const [adrSelected, setAdrSelected] = useState(false);
   const [manualSales, setManualSales] = useState<string>();
@@ -113,7 +115,6 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   const [hasLoadedSurcharges, setHasLoadedSurcharges] = useState(false);
   const shouldSaveSurcharges = useRef(false);
   const surchargeSaveQueue = useRef(Promise.resolve());
-  const isImport = direction === 'import';
   const editedPorts = useRef({ loadingPlace: false, unloadingPlace: false });
 
   const updateDieselPercentage = (value: string) => {
@@ -126,7 +127,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   };
 
   useEffect(() => {
-    setCustomsSelected(direction === 'import');
+    setCustomsSelected(true);
   }, [direction]);
 
   useEffect(() => {
@@ -225,8 +226,8 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     setExtras((formState.importDetails ?? {}) as Record<string,string>);
     setCity(toText(formState.city));
     setContainerType((containerTypeOptions.find(option => option.value === formState.containerType)?.value ?? '20ft') as ContainerType);
-    setThcCarrier(toText(formState.thcCarrier));
-    setSavedThc(typeof formState.thcAmount === 'number' ? formState.thcAmount : undefined);
+    setThcCarrier(openedQuote.direction === 'import' ? toText(formState.thcCarrier) : '');
+    setSavedThc(openedQuote.direction === 'import' && typeof formState.thcAmount === 'number' ? formState.thcAmount : undefined);
     setWeightCategory(toText(formState.weightCategory) === 'over18t' ? 'over18t' : 'under18t');
     setTerminal(['euromax', 'delta', 'botlek'].includes(toText(formState.terminal)) ? toText(formState.terminal) as FclTerminal : 'euromax');
     setPickupVisitSurcharge(toText(formState.pickupVisitSurcharge) as FclVisitSurcharge || 'none');
@@ -260,7 +261,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     setOceanFreight('');
     setThcCarrier('');
     setSavedThc(undefined);
-    setCustomsSelected(direction === 'import');
+    setCustomsSelected(true);
     setGensetSelected(false);
     setAdrSelected(false);
     setManualSales(undefined);
@@ -286,7 +287,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
         gensetSelected,
         marginPercentage: toNumber(marginPercentage),
         oceanFreight: toNumber(oceanFreight),
-        thcAmount: thcCarrier ? thcAmount : 0,
+        thcAmount: isImport && thcCarrier ? thcAmount : 0,
         terminal,
         dropoffVisitSurcharge,
         pickupVisitSurcharge,
@@ -314,7 +315,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   const fx = isImport && extras.currency === 'USD' ? n('fx') : 1;
   const seaRows = [
     ['Zeevracht', unit.oceanFreight * fx * qty],
-    ['THC', (isImport || thcCarrier ? thcAmount ?? 0 : 0) * qty],
+    ...(isImport ? [['THC', (thcAmount ?? 0) * qty] as const] : []),
     ['Overige zeevrachttoeslagen', n('seaExtra') * fx * qty],
   ] as const;
   const customsRows = [
@@ -342,8 +343,8 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   const hsCount = Number(extras.hs ?? '1');
   const validCustoms = !isImport || !customsSelected || (Number.isInteger(hsCount) && hsCount >= 1 && (hsCount === 1 || !!extras.hsFee));
   const hasRate = Boolean(calculation.rateRow || (isImport && extras.base)) && !missingThc && validQty && fx > 0 && validCustoms;
-  const importRows = [
-    ['Zeevracht (incl. THC)',seaRows,seaTotal], ['Douane',customsRows,customsTotal], ['Transport',roadRows,roadTotal]
+  const costRows = [
+    [isImport ? 'Zeevracht (incl. THC)' : 'Zeevracht',seaRows,seaTotal], ['Douane',customsRows,customsTotal], ['Transport',roadRows,roadTotal]
   ] as const;
 
   const visibleQuoteStatus =
@@ -459,14 +460,14 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
         payload: {
           pdfServices,
           costs: {
-            ...(isImport ? {seaTotal, customsTotal, roadTotal, breakdown: importRows} : {}),
+            ...(isImport ? {seaTotal, customsTotal, roadTotal, breakdown: costRows} : {}),
             baseTransportRate: calculation.baseTransportRate,
             congestionCharge: calculation.congestionCharge,
             customsCharge: calculation.customsCharge,
             dieselCharge: calculation.dieselCharge,
             km: calculation.km,
             oceanFreight: calculation.oceanFreight,
-            thcAmount: thcCarrier ? thcAmount : 0,
+            thcAmount: isImport && thcCarrier ? thcAmount : 0,
             portbaseCharge: calculation.portbaseCharge,
             profit: calculation.profit,
             salesPrice: calculation.salesPrice,
@@ -487,8 +488,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
             marginPercentage: hasManualSales ? String(effectiveMargin) : marginPercentage,
             pricingInputMode: hasManualSales ? 'sales' : 'margin',
             oceanFreight,
-            thcCarrier,
-            thcAmount: thcCarrier ? thcAmount : undefined,
+            ...(isImport ? { thcCarrier, thcAmount: thcCarrier ? thcAmount : undefined } : {}),
             pickupVisitSurcharge,
             quoteDetails: {
               ...quoteDetails,
@@ -682,12 +682,16 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
             value={oceanFreight}
           />
 
-          <SelectField label="THC-rederij" name="thcCarrier" value={thcCarrier}
-            options={[{ value: '', label: 'Geen THC' }, ...shippingLines]}
-            onChange={event => { setThcCarrier(event.target.value); setSavedThc(undefined); }} />
-          {thcCarrier && <label className="field"><span>THC per container</span>
-            <output>{thcAmount === undefined ? thcError || 'Tarief instellen bij Instellingen' : formatCurrency(thcAmount)}</output>
-          </label>}
+          {isImport && (
+            <>
+              <SelectField label="THC-rederij" name="thcCarrier" value={thcCarrier}
+                options={[{ value: '', label: 'Geen THC' }, ...shippingLines]}
+                onChange={event => { setThcCarrier(event.target.value); setSavedThc(undefined); }} />
+              {thcCarrier && <label className="field"><span>THC per container</span>
+                <output>{thcAmount === undefined ? thcError || 'Tarief instellen bij Instellingen' : formatCurrency(thcAmount)}</output>
+              </label>}
+            </>
+          )}
           <div className="checkbox-group" aria-label="FCL opties">
             <Checkbox
               checked={customsSelected}
@@ -745,7 +749,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
         }
         quoteNumber={quoteNumber}
         rows={[
-          ...importRows.flatMap(([section, rows, subtotal]) => [
+          ...costRows.flatMap(([section, rows, subtotal]) => [
             ...rows.map(([label, amount]) => ({section, label, value: label === 'THC' && missingThc ? 'Tarief ontbreekt' : formatCurrency(amount)})),
             {section, label: section.startsWith('Zeevracht') ? 'Totaal zeevracht' : 'Totaal ' + section.toLowerCase(), value: hasRate ? formatCurrency(subtotal) : '-', emphasis: true},
           ]),

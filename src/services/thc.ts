@@ -17,10 +17,11 @@ export function normalizePort(port: string) {
   return ['ROTTERDAM', 'RTM', 'NLRTM'].includes(key) ? 'NLRTM' : key;
 }
 
-export function useThcRates() {
+export function useThcRates(enabled = true) {
   const [rates, setRates] = useState<ThcRate[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     async function load() {
       if (!supabase) {
@@ -43,6 +44,6 @@ export function useThcRates() {
     void load();
     window.addEventListener('thc-rates-updated', load);
     return () => { active = false; window.removeEventListener('thc-rates-updated', load); };
-  }, []);
+  }, [enabled]);
   return { rates, error };
 }
