@@ -26,6 +26,7 @@ import { saveQuoteToSupabase, type QuoteStatus, type SavedQuote } from '../servi
 import type { ContainerType, FclTerminal, FclVisitSurcharge, FclWeightCategory } from '../types/fcl';
 import type { ShipmentDirection } from '../types/shipment';
 import { formatCurrency } from '../utils/formatCurrency';
+import { toSurchargeInputValue } from '../utils/toSurchargeInputValue';
 import { formatNumber } from '../utils/formatNumber';
 import { getDateInputValue, getQuoteValidityInfo } from '../utils/quoteValidity';
 
@@ -81,7 +82,8 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   const [pickupVisitSurcharge, setPickupVisitSurcharge] = useState<FclVisitSurcharge>('none');
   const [dropoffVisitSurcharge, setDropoffVisitSurcharge] = useState<FclVisitSurcharge>('none');
   const [centralSurcharges, setCentralSurcharges] = useState<FclSurcharges>(defaultFclSurcharges);
-  const [dieselPercentage, setDieselPercentage] = useState(defaultFclSurcharges.dieselPercentage);
+  const [dieselInput, setDieselInput] = useState<string>();
+  const dieselPercentage = toSurchargeInputValue(dieselInput) ?? centralSurcharges.dieselPercentage;
   const [oceanFreight, setOceanFreight] = useState('');
   const { rates: thcRates, error: thcError } = useThcRates();
   const [thcCarrier, setThcCarrier] = useState('');
@@ -108,15 +110,19 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   const [saveQuoteStatus, setSaveQuoteStatus] = useState('');
   const [saveQuoteError, setSaveQuoteError] = useState('');
   const [surchargeStatus, setSurchargeStatus] = useState('');
-  const hasLoadedSurcharges = useRef(false);
+  const [hasLoadedSurcharges, setHasLoadedSurcharges] = useState(false);
   const shouldSaveSurcharges = useRef(false);
+  const surchargeSaveQueue = useRef(Promise.resolve());
   const isImport = direction === 'import';
   const editedPorts = useRef({ loadingPlace: false, unloadingPlace: false });
 
   const updateDieselPercentage = (value: string) => {
+    setDieselInput(value);
+    const percentage = toSurchargeInputValue(value);
+    if (percentage === undefined) return;
     shouldSaveSurcharges.current = true;
-    setCentralSurcharges({ dieselPercentage: value });
-    setDieselPercentage(value);
+    setSurchargeStatus('');
+    setCentralSurcharges({ dieselPercentage: percentage });
   };
 
   useEffect(() => {
@@ -153,14 +159,11 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
         }
 
         setCentralSurcharges(surcharges);
-        if (!openedQuote) {
-          setDieselPercentage(surcharges.dieselPercentage);
-        }
-        hasLoadedSurcharges.current = true;
+        setHasLoadedSurcharges(true);
       })
       .catch((error) => {
         if (isCurrent) {
-          hasLoadedSurcharges.current = true;
+          setHasLoadedSurcharges(true);
           setSurchargeStatus(error instanceof Error ? error.message : 'FCL toeslagen konden niet centraal worden geladen.');
         }
       });
@@ -168,26 +171,31 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     return () => {
       isCurrent = false;
     };
-  }, [openedQuote]);
+  }, []);
 
   useEffect(() => {
-    if (!hasLoadedSurcharges.current || !shouldSaveSurcharges.current) {
+    if (!hasLoadedSurcharges || !shouldSaveSurcharges.current) {
       return;
     }
 
+    let isCurrent = true;
     const timeoutId = window.setTimeout(() => {
-      saveFclSurcharges(centralSurcharges)
+      shouldSaveSurcharges.current = false;
+      surchargeSaveQueue.current = surchargeSaveQueue.current
+        .then(() => saveFclSurcharges(centralSurcharges))
         .then(() => {
-          shouldSaveSurcharges.current = false;
-          setSurchargeStatus('FCL dieseltoeslag centraal opgeslagen.');
+          if (isCurrent) setSurchargeStatus('FCL dieseltoeslag centraal opgeslagen.');
         })
         .catch((error) => {
-          setSurchargeStatus(error instanceof Error ? error.message : 'FCL dieseltoeslag kon niet centraal worden opgeslagen.');
+          if (isCurrent) setSurchargeStatus(error instanceof Error ? error.message : 'FCL dieseltoeslag kon niet centraal worden opgeslagen.');
         });
     }, 700);
 
-    return () => window.clearTimeout(timeoutId);
-  }, [centralSurcharges]);
+    return () => {
+      isCurrent = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [centralSurcharges, hasLoadedSurcharges]);
 
   useEffect(() => {
     if (!openedQuote || openedQuote.mode !== 'fcl') {
@@ -223,7 +231,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     setTerminal(['euromax', 'delta', 'botlek'].includes(toText(formState.terminal)) ? toText(formState.terminal) as FclTerminal : 'euromax');
     setPickupVisitSurcharge(toText(formState.pickupVisitSurcharge) as FclVisitSurcharge || 'none');
     setDropoffVisitSurcharge(toText(formState.dropoffVisitSurcharge) as FclVisitSurcharge || 'none');
-    setDieselPercentage(toText(formState.dieselPercentage) || centralSurcharges.dieselPercentage);
+    setDieselInput(toSurchargeInputValue(formState.dieselPercentage));
     setOceanFreight(toText(formState.oceanFreight));
     setCustomsSelected(toBoolean(formState.customsSelected));
     setGensetSelected(toBoolean(formState.gensetSelected));
@@ -232,7 +240,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     setMarginPercentage(toText(formState.marginPercentage) || String(openedQuote.marginPercentage || ''));
     setSaveQuoteStatus(`Offerte ${openedQuote.quoteNumber} geopend.`);
     setSaveQuoteError('');
-  }, [centralSurcharges.dieselPercentage, openedQuote]);
+  }, [openedQuote]);
 
   useEffect(() => {
     if (newCalculationToken === 0 || openedQuote) {
@@ -248,7 +256,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     setTerminal('euromax');
     setPickupVisitSurcharge('none');
     setDropoffVisitSurcharge('none');
-    setDieselPercentage(centralSurcharges.dieselPercentage);
+    setDieselInput(undefined);
     setOceanFreight('');
     setThcCarrier('');
     setSavedThc(undefined);
@@ -658,11 +666,13 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
             />
           </div>
           <NumberInput
+            disabled={!hasLoadedSurcharges}
             label="Dieseltoeslag (%)"
             name="dieselPercentage"
+            onBlur={() => setDieselInput(toSurchargeInputValue(dieselInput))}
             onChange={(event) => updateDieselPercentage(event.target.value)}
             placeholder="0"
-            value={dieselPercentage}
+            value={dieselInput ?? dieselPercentage}
           />
           <NumberInput
             label={isImport ? "Zeevracht per container (" + (extras.currency || "EUR") + ")" : "Zeevracht (€)"}

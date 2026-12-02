@@ -1,3 +1,4 @@
+import { toSurchargeInputValue } from '../utils/toSurchargeInputValue';
 import { defaultSurcharges } from '../config/surcharges';
 import { supabase } from './supabaseClient';
 
@@ -30,8 +31,8 @@ export async function fetchLclSurcharges(): Promise<LclSurcharges> {
   const settings = Array.isArray(data) ? data[0] : data;
 
   return {
-    dieselPercentage: String(settings?.diesel_percentage ?? defaultLclSurcharges.dieselPercentage),
-    roadChargePercentage: String(settings?.road_charge_percentage ?? defaultLclSurcharges.roadChargePercentage),
+    dieselPercentage: toSurchargeInputValue(settings?.diesel_percentage) ?? defaultLclSurcharges.dieselPercentage,
+    roadChargePercentage: toSurchargeInputValue(settings?.road_charge_percentage) ?? defaultLclSurcharges.roadChargePercentage,
   };
 }
 

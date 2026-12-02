@@ -23,6 +23,7 @@ import {
 } from '../services/lclSurchargeService';
 import { saveLclQuoteToSupabase, type QuoteStatus, type SavedQuote } from '../services/quoteService';
 import type { ShipmentDirection } from '../types/shipment';
+import { toSurchargeInputValue } from '../utils/toSurchargeInputValue';
 import { calculateLclCosts } from '../utils/calculateLclCosts';
 import { calculateLclShipment } from '../utils/calculateLclShipment';
 import { formatCurrency } from '../utils/formatCurrency';
@@ -223,11 +224,14 @@ export function LclPage({
   const [saveQuoteStatus, setSaveQuoteStatus] = useState('');
   const [saveQuoteError, setSaveQuoteError] = useState('');
   const [centralSurcharges, setCentralSurcharges] = useState<LclSurcharges>(defaultLclSurcharges);
-  const [dieselPercentage, setDieselPercentage] = useState(defaultLclSurcharges.dieselPercentage);
-  const [roadChargePercentage, setRoadChargePercentage] = useState(defaultLclSurcharges.roadChargePercentage);
+  const [dieselInput, setDieselInput] = useState<string>();
+  const [roadChargeInput, setRoadChargeInput] = useState<string>();
+  const dieselPercentage = toSurchargeInputValue(dieselInput) ?? centralSurcharges.dieselPercentage;
+  const roadChargePercentage = toSurchargeInputValue(roadChargeInput) ?? centralSurcharges.roadChargePercentage;
   const [surchargeStatus, setSurchargeStatus] = useState('');
-  const hasLoadedSurcharges = useRef(false);
+  const [hasLoadedSurcharges, setHasLoadedSurcharges] = useState(false);
   const shouldSaveSurcharges = useRef(false);
+  const surchargeSaveQueue = useRef(Promise.resolve());
   const activeNvoValidity = isImport ? nvoImportTariffs?.validity : nvoExportTariffs?.validity;
   const activeNvoValidityEndDate = parseNvoValidity(activeNvoValidity)?.endDate ?? '';
   const activeNvoValidityExpired = isNvoValidityExpired(activeNvoValidity);
@@ -253,16 +257,14 @@ export function LclPage({
     };
   }, [isImport, nvoExportTariffs, nvoImportTariffs]);
 
-  const updateDieselPercentage = (value: string) => {
+  const updateSurcharge = (field: keyof LclSurcharges, value: string) => {
+    const percentage = toSurchargeInputValue(value);
+    if (field === 'dieselPercentage') setDieselInput(value);
+    else setRoadChargeInput(value);
+    if (percentage === undefined) return;
     shouldSaveSurcharges.current = true;
-    setCentralSurcharges((current) => ({ ...current, dieselPercentage: value }));
-    setDieselPercentage(value);
-  };
-
-  const updateRoadChargePercentage = (value: string) => {
-    shouldSaveSurcharges.current = true;
-    setCentralSurcharges((current) => ({ ...current, roadChargePercentage: value }));
-    setRoadChargePercentage(value);
+    setSurchargeStatus('');
+    setCentralSurcharges((current) => ({ ...current, [field]: percentage }));
   };
 
   const updateMarginPercentage = (value: string) => {
@@ -284,47 +286,45 @@ export function LclPage({
         }
 
         setCentralSurcharges(surcharges);
-        if (!openedQuote) {
-          setDieselPercentage(surcharges.dieselPercentage);
-          setRoadChargePercentage(surcharges.roadChargePercentage);
-        }
-        hasLoadedSurcharges.current = true;
+        setHasLoadedSurcharges(true);
       })
       .catch((error) => {
         if (!isCurrent) {
           return;
         }
 
-        hasLoadedSurcharges.current = true;
+        setHasLoadedSurcharges(true);
         setSurchargeStatus(error instanceof Error ? error.message : 'LCL toeslagen konden niet centraal worden geladen.');
       });
 
     return () => {
       isCurrent = false;
     };
-  }, [openedQuote]);
+  }, []);
 
   useEffect(() => {
-    if (!hasLoadedSurcharges.current || !shouldSaveSurcharges.current) {
+    if (!hasLoadedSurcharges || !shouldSaveSurcharges.current) {
       return;
     }
 
+    let isCurrent = true;
     const timeoutId = window.setTimeout(() => {
-      saveLclSurcharges({
-        dieselPercentage,
-        roadChargePercentage,
-      })
+      shouldSaveSurcharges.current = false;
+      surchargeSaveQueue.current = surchargeSaveQueue.current
+        .then(() => saveLclSurcharges(centralSurcharges))
         .then(() => {
-          shouldSaveSurcharges.current = false;
-          setSurchargeStatus('LCL toeslagen centraal opgeslagen.');
+          if (isCurrent) setSurchargeStatus('LCL toeslagen centraal opgeslagen.');
         })
         .catch((error) => {
-          setSurchargeStatus(error instanceof Error ? error.message : 'LCL toeslagen konden niet centraal worden opgeslagen.');
+          if (isCurrent) setSurchargeStatus(error instanceof Error ? error.message : 'LCL toeslagen konden niet centraal worden opgeslagen.');
         });
     }, 700);
 
-    return () => window.clearTimeout(timeoutId);
-  }, [dieselPercentage, roadChargePercentage]);
+    return () => {
+      isCurrent = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [centralSurcharges, hasLoadedSurcharges]);
 
   useEffect(() => {
     if (openedQuote) {
@@ -386,17 +386,11 @@ export function LclPage({
     setMarginPercentage(toText(formState?.marginPercentage) || String(openedQuote.marginPercentage || ''));
     setSalesPriceInput(restoredSalesPriceInput);
     setPricingInputMode(restoredSalesPriceInput ? 'sales' : 'margin');
-    setDieselPercentage(
-      toText(formState?.dieselPercentage) ||
-        centralSurcharges.dieselPercentage,
-    );
-    setRoadChargePercentage(
-      toText(formState?.roadChargePercentage) ||
-        centralSurcharges.roadChargePercentage,
-    );
+    setDieselInput(toSurchargeInputValue(formState?.dieselPercentage));
+    setRoadChargeInput(toSurchargeInputValue(formState?.roadChargePercentage));
     setSaveQuoteStatus(`Offerte ${openedQuote.quoteNumber} geopend.`);
     setSaveQuoteError('');
-  }, [centralSurcharges.dieselPercentage, centralSurcharges.roadChargePercentage, openedQuote]);
+  }, [openedQuote]);
 
   useEffect(() => {
     if (newCalculationToken === 0) {
@@ -419,11 +413,11 @@ export function LclPage({
     setQuoteNumber('');
     setQuoteStatus('Concept');
     setSavedQuoteId('');
-    setDieselPercentage(centralSurcharges.dieselPercentage);
-    setRoadChargePercentage(centralSurcharges.roadChargePercentage);
+    setDieselInput(undefined);
+    setRoadChargeInput(undefined);
     setSaveQuoteStatus('Nieuwe calculatie gestart.');
     setSaveQuoteError('');
-  }, [centralSurcharges.dieselPercentage, centralSurcharges.roadChargePercentage, direction, newCalculationToken, openedQuote]);
+  }, [direction, newCalculationToken, openedQuote]);
 
   const totals = useMemo(
     () =>
@@ -1012,20 +1006,22 @@ export function LclPage({
               value={oceanFreight}
             />
             <NumberInput
-              disabled={!transportSelected}
+              disabled={!transportSelected || !hasLoadedSurcharges}
               label="Kilometerheffing (%)"
               name="roadCharge"
-              onChange={(event) => updateRoadChargePercentage(event.target.value)}
+              onBlur={() => setRoadChargeInput(toSurchargeInputValue(roadChargeInput))}
+              onChange={(event) => updateSurcharge('roadChargePercentage', event.target.value)}
               placeholder="0"
-              value={roadChargePercentage}
+              value={roadChargeInput ?? roadChargePercentage}
             />
             <NumberInput
-              disabled={!transportSelected}
+              disabled={!transportSelected || !hasLoadedSurcharges}
               label="Dieseltoeslag (%)"
               name="fuelSurcharge"
-              onChange={(event) => updateDieselPercentage(event.target.value)}
+              onBlur={() => setDieselInput(toSurchargeInputValue(dieselInput))}
+              onChange={(event) => updateSurcharge('dieselPercentage', event.target.value)}
               placeholder="0"
-              value={dieselPercentage}
+              value={dieselInput ?? dieselPercentage}
             />
             <div className="checkbox-group" aria-label="Douane opties">
               {isImport ? (

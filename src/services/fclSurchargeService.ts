@@ -1,3 +1,4 @@
+import { toSurchargeInputValue } from '../utils/toSurchargeInputValue';
 import { supabase } from './supabaseClient';
 
 export type FclSurcharges = {
@@ -27,7 +28,7 @@ export async function fetchFclSurcharges(): Promise<FclSurcharges> {
   const settings = Array.isArray(data) ? data[0] : data;
 
   return {
-    dieselPercentage: String(settings?.diesel_percentage ?? defaultFclSurcharges.dieselPercentage),
+    dieselPercentage: toSurchargeInputValue(settings?.diesel_percentage) ?? defaultFclSurcharges.dieselPercentage,
   };
 }
 
