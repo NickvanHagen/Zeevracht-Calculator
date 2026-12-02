@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import type puppeteer from 'puppeteer-core';
 import {
   renderLclQuoteHtml,
+  quoteDocumentName,
   type LclQuotePdfTemplateData,
 } from '../src/pdf/lclQuotePdfTemplate.ts';
 
@@ -21,8 +22,16 @@ function sendJson(res: ServerResponse, statusCode: number, body: unknown) {
 }
 
 async function readJsonBody(req: RequestWithBody) {
+  const isForm = req.headers?.['content-type']?.startsWith('application/x-www-form-urlencoded');
   if (req.body && typeof req.body === 'object') {
-    return req.body;
+    return isForm ? JSON.parse((req.body as {quote: string}).quote) : req.body;
+  }
+  if (typeof req.body === 'string') {
+    return parsePayload(req.body);
+  }
+
+  function parsePayload(raw: string) {
+    return JSON.parse(isForm ? new URLSearchParams(raw).get('quote') ?? 'null' : raw);
   }
 
   const chunks: Buffer[] = [];
@@ -35,7 +44,7 @@ async function readJsonBody(req: RequestWithBody) {
     return undefined;
   }
 
-  return JSON.parse(rawBody) as unknown;
+  return parsePayload(rawBody) as unknown;
 }
 
 function isString(value: unknown): value is string {
@@ -182,7 +191,7 @@ export default async function handler(req: RequestWithBody, res: ServerResponse)
 
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'inline; filename="'+(body.mode ?? 'lcl')+'-'+(body.language==='en'?'quotation':'offerte')+'.pdf"');
+    res.setHeader('Content-Disposition', 'inline; filename="'+quoteDocumentName(body)+'.pdf"');
     res.setHeader('Cache-Control', 'no-store');
     res.end(Buffer.from(pdf));
   } catch (error) {

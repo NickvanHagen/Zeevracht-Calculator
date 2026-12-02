@@ -57,6 +57,11 @@ export type LclQuotePdfTemplateData = {
   shipmentLines?: QuotePdfShipmentLine[];
 };
 
+export function quoteDocumentName(data: Pick<LclQuotePdfTemplateData, 'quoteNumber' | 'language'>) {
+  return data.quoteNumber?.trim().replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+|\.+$/g, '') ||
+    (data.language === 'nl' ? 'Conceptofferte' : 'Draft-quotation');
+}
+
 const typeLabels: Record<LclQuotePdfLanguage, Record<string, string>> = {
   en: {
     blokpallet: 'Block pallet',
@@ -189,7 +194,7 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
   const continuation = JSON.stringify([title, clean(data.quoteNumber)].filter(Boolean).join('  ·  ')).replaceAll('<', '\\3c ');
   const companyFooter = foot(['Team Freight Forwarding B.V.','Marconiweg 14','8501 XM Joure',t('Nederland','Netherlands')]);
   const footStyle='vertical-align:top;padding-top:3mm;border-top:.25mm solid #3978a0;font:8pt/1.45 Arial;color:#294359;white-space:pre-line;width:33%;';
-  return '<!doctype html><html lang="'+data.language+'"><meta charset="utf-8"><title>'+title+'</title><style>'+
+  return '<!doctype html><html lang="'+data.language+'"><meta charset="utf-8"><title>'+quoteDocumentName(data)+'</title><style>'+
   '@page{size:A4;margin:13mm 16mm 31mm;@bottom-left{'+footStyle+'content:'+companyFooter+'}@bottom-center{'+footStyle+'text-align:left;content:'+foot(['+31 (0)513 745 220','Ocean@tfflogistics.com','www.tfflogistics.com'])+'}@bottom-right{'+footStyle+'text-align:right;content:'+foot([t('KvK','CoC')+': 69825033',t('BTW','VAT')+': NL858027550B01','IBAN: NL68 RABO 0162 6354 88','BIC: RABONL2U'])+' "\\A '+t('Pagina','Page')+' " counter(page) " '+t('van','of')+' " counter(pages)}}'+
   `
 @page {@top-left{content:${continuation};font:9pt Arial;color:#194e72;vertical-align:middle}}

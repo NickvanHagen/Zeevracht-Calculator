@@ -42,16 +42,34 @@ export async function generateLclQuotePdf({logoUrl,...quote}: Input) {
     popup.document.body.textContent = nl ? 'Het TFF-logo kon niet worden geladen. Probeer opnieuw.' : 'Unable to load the TFF logo. Please try again.';
     return;
   }
-  try {
-    const response = await fetch('/api/generate-lcl-quote-pdf',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-    if (!response.ok || !response.headers.get('content-type')?.includes('application/pdf')) throw new Error('PDF generation failed');
-    popup.location.href=URL.createObjectURL(await response.blob());
-  } catch {
-    popup.document.open();
-    popup.document.write(renderLclQuoteHtml(data));
-    popup.document.close();
-    await Promise.all(Array.from(popup.document.images, image=>image.decode().catch(()=>undefined)));
-    popup.focus();
-    popup.print();
-  }
+  // A direct PDF response preserves Content-Disposition in the browser's PDF viewer.
+  const form = popup.document.createElement('form');
+  form.method = 'POST';
+  form.action = new URL('/api/generate-lcl-quote-pdf', window.location.origin).href;
+  const payload = popup.document.createElement('input');
+  payload.type = 'hidden';
+  payload.name = 'quote';
+  payload.value = JSON.stringify(data);
+  form.append(payload);
+  popup.document.body.append(form);
+
+  // The opener keeps the print fallback available across the popup's navigation.
+  const checkPreview = window.setInterval(async () => {
+    if (popup.closed) { window.clearInterval(checkPreview); return; }
+    try {
+      if (popup.location.href === 'about:blank' || popup.document.readyState !== 'complete') return;
+      window.clearInterval(checkPreview);
+      if (popup.document.contentType === 'application/pdf') return;
+      popup.document.open();
+      popup.document.write(renderLclQuoteHtml(data));
+      popup.document.close();
+      await Promise.all(Array.from(popup.document.images, image => image.decode().catch(() => undefined)));
+      popup.focus();
+      popup.print();
+    } catch {
+      // Some browsers isolate their native PDF viewer from the opener.
+      window.clearInterval(checkPreview);
+    }
+  }, 500);
+  form.submit();
 }
