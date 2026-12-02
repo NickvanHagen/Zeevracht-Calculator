@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { existsSync } from 'node:fs';
 import type puppeteer from 'puppeteer-core';
+import { isLclSailing } from '../src/types/lclSailing';
 import {
   renderLclQuoteHtml,
   type LclQuotePdfTemplateData,
@@ -89,6 +90,7 @@ function isValidPayload(value: unknown): value is LclQuotePdfTemplateData {
     Array.isArray(payload.palletLines) &&
     payload.palletLines.every(isPalletLine) &&
     (!payload.shipmentLines || (Array.isArray(payload.shipmentLines) && payload.shipmentLines.every(isShipmentLine))) &&
+    (payload.sailings === undefined || (Array.isArray(payload.sailings) && payload.sailings.every(isLclSailing))) &&
     Boolean(details) &&
     isString(details?.customerName) &&
     isString(details?.tffReference) &&

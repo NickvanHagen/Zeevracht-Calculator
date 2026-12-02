@@ -1,5 +1,6 @@
 import quoteGlobe from '../assets/quote-globe.webp?inline';
 import quoteShip from '../assets/quote-ship.webp?inline';
+import type { LclSailing } from '../types/lclSailing';
 import type { ShipmentDirection, ShipmentMode } from '../types/shipment';
 
 export type LclQuotePdfLanguage = 'nl' | 'en';
@@ -55,6 +56,7 @@ export type LclQuotePdfTemplateData = {
   quoteNumber?: string;
   salesPrice: string;
   shipmentLines?: QuotePdfShipmentLine[];
+  sailings?: LclSailing[];
 };
 
 const typeLabels: Record<LclQuotePdfLanguage, Record<string, string>> = {
@@ -117,6 +119,27 @@ export function renderLclQuoteHtml(data: LclQuotePdfTemplateData) {
   const section = (title:string, body:string) => body ? '<section>'+(title ? '<h2>'+title+'</h2>' : '')+body+'</section>' : '';
   const rows = (items:Array<[string,unknown]>) => items.filter(([,v])=>clean(v)).map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+e(v)+'</span></div>').join('');
   const table = (heads:string[], lines:string[][]) => lines.length ? '<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+lines.map(line=>'<tr>'+line.map(cell=>'<td>'+e(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table>' : '';
+  const sailings = mode === 'lcl' ? data.sailings ?? [] : [];
+  const sailingDate = (value: string) => {
+    const iso = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?$/.exec(clean(value));
+    if (!iso || !Number.isFinite(Date.parse(iso[1]))) return value;
+    return new Intl.DateTimeFormat(loc, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })
+      .format(new Date(iso[1])) + (iso[2] ? ' ' + iso[2] : '');
+  };
+  const sailingColumns: { label: string; field: keyof LclSailing; date?: boolean }[] = [
+    { label: t('Schip / reis', 'Vessel / voyage'), field: 'vesselVoyage' },
+    { label: 'ETD', field: 'etd', date: true },
+    { label: 'ETA', field: 'eta', date: true },
+    { label: 'CFS cut-off', field: 'cargoCutoff', date: true },
+    { label: t('Doc. cut-off', 'Docs cut-off'), field: 'documentCutoff', date: true },
+    { label: t('Dagen', 'Days'), field: 'transitDays' },
+    { label: 'Routing', field: 'routing' },
+  ];
+  const visibleSailingColumns = sailingColumns.filter(({ field }) => sailings.some(row => clean(row[field])));
+  const sailingTable = visibleSailingColumns.length ? table(
+    visibleSailingColumns.map(({ label }) => label),
+    sailings.map(row => visibleSailingColumns.map(({ field, date }) => date ? sailingDate(row[field]) : row[field])),
+  ) : '';
   const title = t('Zeevrachtofferte','Ocean freight quotation')+' – '+mode.toUpperCase()+' '+(imp?'Import':'Export');
   const origin = e(d.loadingPlace);
   const destination = e(d.unloadingPlace);
@@ -234,6 +257,10 @@ p{margin:1mm 0}
 .description{white-space:pre-line}
 table{width:100%;border-collapse:collapse;table-layout:auto;font-size:9pt}
 thead{display:table-header-group}
+.sailing-options th,.sailing-options td{padding:1.35mm 1.65mm}
+.sailing-options th{white-space:nowrap}
+.sailing-options tbody tr:nth-child(even){background:#f5f9fc}
+.sailing-note{color:#4e6171;font-size:9pt;margin-top:2mm}
 th{text-align:left;color:#446173;background:#f0f5f8}
 td,th{border-bottom:.5pt solid #d6e1e8;padding:1.6mm}
 tr,.total,li{break-inside:avoid}
@@ -255,6 +282,8 @@ header strong{display:block;margin-bottom:1mm}
   '<div class="letterhead" aria-hidden="true"></div><header><div>'+logo+'</div><aside><strong>Team Freight Forwarding B.V.</strong>'+meta+'</aside></header>'+banner+'<div class="pair">'+section(t('Transporttraject','Transport route'),(stops ? '<div class="stops">'+stops+'</div>' : '')+routeInfo)+section(t('Referenties','References'),refs)+'</div>'+
   (e(d.customerDescription) ? section(t('Omschrijving','Description'),'<p class="description">'+e(d.customerDescription)+'</p>') : '')+
   section(t('Klantgegevens','Customer details'),customerDetails)+section(mode === 'fcl' ? t('Zendingsgegevens','Shipment details') : t('Zending','Shipment'),cargo)+
+  (sailingTable ? '<div class="sailing-options">'+section(t('Mogelijke afvaarten','Available sailings'),sailingTable+
+    '<p class="sailing-note">'+t('Geef bij boeking uw voorkeursafvaart door. Planning onder voorbehoud van beschikbaarheid en wijzigingen.', 'Please indicate your preferred sailing when booking. Schedules are subject to availability and change.')+'</p>')+'</div>' : '')+
   section(mode === 'fcl' ? '' : t('Aangeboden tarief','Freight offer'),table([t('Omschrijving','Description'),t('Aantal','Quantity'),t('Eenheidsprijs','Unit price'),t('Totaal','Total')],(data.saleLines ?? []).map(l=>[l.description,l.quantity,l.unitPrice,l.total]))+'<div class="rate-summary'+(mode === 'fcl' ? ' fcl-rate' : '')+'"><div class="total"><div>'+t('Transporttarief','Transport rate')+'</div><strong>'+e(data.salesPrice)+'</strong></div><p class="terms-reference">'+t('Zie de volgende pagina voor de voorwaarden.', 'Please see the next page for the terms and conditions.')+'</p></div>')+
   '<div class="terms-page">'+section(t('Voorwaarden','Terms and conditions'),'<ul>'+terms.map(v=>'<li>'+e(v)+'</li>').join('')+'</ul><p class="fenex"><em>'+e(fenex)+'</em></p>')+
   '</div></html>';

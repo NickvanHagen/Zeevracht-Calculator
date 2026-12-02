@@ -1,4 +1,5 @@
 import { CommercialSummary } from '../components/CommercialSummary';
+import { LclSailingsEditor } from '../components/LclSailingsEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Checkbox, InputField, NumberInput, ResultCard, SectionCard, SelectField } from '../components';
 import tffLogo from '../assets/tff-logo.png';
@@ -22,6 +23,7 @@ import {
   type LclSurcharges,
 } from '../services/lclSurchargeService';
 import { saveLclQuoteToSupabase, type QuoteStatus, type SavedQuote } from '../services/quoteService';
+import { restoreLclSailingOptions, selectedLclSailings, type LclSailingOption } from '../types/lclSailing';
 import type { ShipmentDirection } from '../types/shipment';
 import { toSurchargeInputValue } from '../utils/toSurchargeInputValue';
 import { calculateLclCosts } from '../utils/calculateLclCosts';
@@ -211,6 +213,7 @@ export function LclPage({
   const isImport = direction === 'import';
   const [quoteDetails, setQuoteDetails] = useState<LclQuoteDetails>(() => createQuoteDetails(direction));
   const [rows, setRows] = useState<PalletRow[]>([createPalletRow()]);
+  const [sailingOptions, setSailingOptions] = useState<LclSailingOption[]>([]);
   const [customsSelected, setCustomsSelected] = useState(direction === 'import');
   const [transportSelected, setTransportSelected] = useState(true);
   const [adrSelected, setAdrSelected] = useState(false);
@@ -377,6 +380,7 @@ export function LclPage({
       validity: toText(restoredQuoteDetails.validity) || openedQuote.validity,
     });
     setRows(restoredRows.length > 0 ? restoredRows : [createPalletRow()]);
+    setSailingOptions(restoreLclSailingOptions(openedQuote.payload.lclSailings));
     setCustomsSelected(toBoolean(formState?.customsSelected));
     setTransportSelected(formState?.transportSelected !== false);
     setAdrSelected(toBoolean(formState?.adrSelected));
@@ -403,6 +407,7 @@ export function LclPage({
 
     setQuoteDetails(createQuoteDetails(direction));
     setRows([createPalletRow()]);
+    setSailingOptions([]);
     setTransportSelected(true);
     setCustomsSelected(direction === 'import');
     setAdrSelected(false);
@@ -656,6 +661,7 @@ export function LclPage({
       loadMeters: `${formatNumber(totals.loadMeters)} ldm`,
       logoUrl: tffLogo,
       palletLines: rows,
+      sailings: selectedLclSailings(sailingOptions),
       quoteNumber,
       salesPrice: salesPrice.toLocaleString(language==='en'?'en-GB':'nl-NL',{style:'currency',currency:'EUR',currencyDisplay:'code'}),
     });
@@ -677,6 +683,11 @@ export function LclPage({
       return;
     }
 
+    if (selectedLclSailings(sailingOptions).some(sailing => !sailing.etd || (sailing.eta && sailing.eta < sailing.etd))) {
+      setSaveQuoteError('Controleer de datums van de aangevinkte afvaarten. Vul een vertrekdatum in en zet aankomst op of na vertrek.');
+      return;
+    }
+
     setSavingQuote(true);
     try {
       const savedQuote = await saveLclQuoteToSupabase({
@@ -690,6 +701,7 @@ export function LclPage({
         mode: 'lcl',
         payload: {
           pdfServices,
+          lclSailings: sailingOptions,
           transitTime: nvoCalculation?.rate.transitTime || nvoExportCalculation?.rate.transitTime,
           routing: quoteDetails.route || nvoExportCalculation?.rate.transshipment,
           costs: {
@@ -981,6 +993,12 @@ export function LclPage({
             </button>
           </div>
         </SectionCard>
+
+        <LclSailingsEditor
+          key={`${direction}-${openedQuote?.id ?? ''}-${newCalculationToken}`}
+          rows={sailingOptions}
+          setRows={setSailingOptions}
+        />
 
         <SectionCard
           icon={<ShipIcon />}

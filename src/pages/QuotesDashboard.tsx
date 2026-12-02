@@ -11,6 +11,7 @@ import {
   type SavedQuote,
 } from '../services/quoteService';
 import tffLogo from '../assets/tff-logo.png';
+import { restoreLclSailingOptions, selectedLclSailings } from '../types/lclSailing';
 import { downloadLclQuotePdf, generateLclQuotePdf, type LclQuoteDetails, type LclQuotePalletLine } from '../services/lclQuotePdfClient';
 import { formatCurrency } from '../utils/formatCurrency';
 import { formatNumber } from '../utils/formatNumber';
@@ -832,6 +833,7 @@ export function QuotesDashboard({ currentUserEmail = '', mode = 'dashboard', onO
       logoUrl: tffLogo,
       mode: quote.mode,
       palletLines: quote.mode === 'lcl' ? getPalletLines(quote) : [],
+      sailings: quote.mode === 'lcl' ? selectedLclSailings(restoreLclSailingOptions(quote.payload.lclSailings)) : undefined,
       quoteNumber: quote.quoteNumber,
       salesPrice: quote.salesPrice.toLocaleString("nl-NL",{style:"currency",currency:"EUR",currencyDisplay:"code"}),
       shipmentLines: quote.mode === 'fcl' ? getFclShipmentLines(quote) : undefined,

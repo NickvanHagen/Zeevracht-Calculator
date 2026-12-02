@@ -848,21 +848,25 @@ h1 {
 }
 
 .shipment-table th,
-.shipment-table td {
+.shipment-table td,
+.sailing-editor-table th,
+.sailing-editor-table td {
   border-bottom: 1px solid var(--border);
   padding: 7px 9px;
   text-align: left;
   vertical-align: middle;
 }
 
-.shipment-table th {
+.shipment-table th,
+.sailing-editor-table th {
   background: var(--panel-bg);
   color: var(--muted);
   font-size: 0.76rem;
   font-weight: 800;
 }
 
-.shipment-table tbody tr:last-child td {
+.shipment-table tbody tr:last-child td,
+.sailing-editor-table tbody tr:last-child td {
   border-bottom: 0;
 }
 
@@ -965,6 +969,64 @@ h1 {
   min-height: 34px;
   padding: 0 12px;
 }
+
+.sailing-actions {
+  align-items: end;
+}
+
+.sailing-actions .field {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.sailing-source {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 8px 0;
+}
+
+.sailing-source summary { cursor: pointer; }
+.sailing-source img { display: block; max-width: 100%; margin-top: 8px; }
+
+.sailing-editor-table {
+  border-collapse: collapse;
+  min-width: 990px;
+  table-layout: fixed;
+  width: 100%;
+}
+
+.sailing-editor-table th,
+.sailing-editor-table td {
+  padding: 6px 5px;
+}
+
+.sailing-editor-table td:first-child {
+  text-align: center;
+}
+
+.sailing-editor-table input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+
+.sailing-editor-table input:not([type="checkbox"]) {
+  background: var(--field-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 0.85rem;
+  height: 32px;
+  padding: 0 6px;
+  width: 100%;
+}
+
+.sailing-editor-table th:first-child { width: 50px; }
+.sailing-editor-table th:nth-child(3),
+.sailing-editor-table th:nth-child(4) { width: 127px; }
+.sailing-editor-table th:nth-child(5),
+.sailing-editor-table th:nth-child(6) { width: 137px; }
+.sailing-editor-table th:nth-child(7) { width: 60px; }
+.sailing-editor-table th:nth-child(8) { width: 85px; }
+.sailing-editor-table th:last-child { width: 52px; }
 
 .table-actions .primary-action {
   background: var(--accent);

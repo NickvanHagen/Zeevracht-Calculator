@@ -21,6 +21,7 @@
     "src/utils/calculateLclCosts.ts",
     "src/utils/calculateLclShipment.ts",
     "src/utils/calculateLoadMeters.ts",
+    "src/utils/parseLclSailings.ts",
     "src/utils/quoteValidity.ts"
   ]
 }

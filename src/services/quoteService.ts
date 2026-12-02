@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient';
+import type { LclSailingOption } from '../types/lclSailing';
 import type { ShipmentDirection, ShipmentMode } from '../types/shipment';
 import { getDateInputValue } from '../utils/quoteValidity';
 
@@ -36,6 +37,7 @@ export type SavedQuote = {
 };
 
 export type SavedQuotePayload = {
+  lclSailings?: LclSailingOption[];
   formState?: {
     adrSelected?: boolean;
     customsSelected?: boolean;
