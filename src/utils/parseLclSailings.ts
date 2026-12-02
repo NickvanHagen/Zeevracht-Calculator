@@ -1,9 +1,26 @@
 import { emptyLclSailing, type LclSailing } from '../types/lclSailing.js';
 
-type Word = { text: string; bbox: { x0: number; x1: number; y0: number; y1: number } };
+type TextBox = { text: string; bbox: { x0: number; x1: number; y0: number; y1: number } };
+type Word = TextBox & { symbols?: TextBox[]; columnX?: number };
 type TextLine = { y: number; text: string };
 const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const middleY = (word: Word) => (word.bbox.y0 + word.bbox.y1) / 2;
+
+function splitJoinedDates(word: Word): Word[] {
+  const dates = word.text.match(/\d{2}[/.-]\d{2}[/.-]20\d{2}/g);
+  const symbols = word.symbols;
+  if (!dates || dates.length < 2 || dates.join('') !== word.text ||
+      symbols?.map(symbol => symbol.text).join('') !== word.text) return [word];
+
+  // Use the recognised character positions to put each date back in its own column.
+  let start = 0;
+  return dates.map(text => {
+    const x0 = symbols[start].bbox.x0;
+    start += text.length;
+    const x1 = symbols[start - 1].bbox.x1;
+    return { text, bbox: { ...word.bbox, x0, x1 }, columnX: (x0 + x1) / 2 };
+  });
+}
 
 function dateFromText(text: string): string {
   const numeric = /\b(\d{1,2})\s*[/.-]\s*(\d{1,2})\s*[/.-]\s*(20\d{2})\b/.exec(text);
@@ -52,7 +69,7 @@ export function parseLclSailings(words: Word[]): LclSailing[] {
   const arrivalHeader = words.find(word => headings.eta.test(word.text));
   if (!arrivalHeader) return [];
   const height = arrivalHeader.bbox.y1 - arrivalHeader.bbox.y0;
-  const header = words.filter(word => Math.abs(middleY(word) - middleY(arrivalHeader)) <= height * 0.75);
+  const header = words.filter(word => Math.abs(middleY(word) - middleY(arrivalHeader)) <= height * 1.4);
   const columns = (Object.keys(headings) as (keyof LclSailing)[])
     .flatMap(field => {
       const label = header.find(word => headings[field].test(word.text));
@@ -61,10 +78,14 @@ export function parseLclSailings(words: Word[]): LclSailing[] {
     .sort((a, b) => a.left - b.left);
   if (!columns.some(column => column.field === 'etd') || !columns.some(column => column.field === 'vesselVoyage')) return [];
 
-  const bodyWords = words.filter(word => middleY(word) > middleY(arrivalHeader) + height);
+  const bodyWords = words.filter(word => middleY(word) > middleY(arrivalHeader) + height).flatMap(splitJoinedDates);
   const columnLines = new Map(columns.map(({ field, left }, index) => {
     const right = columns[index + 1]?.left ?? Infinity;
-    return [field, toLines(bodyWords.filter(word => word.bbox.x0 >= left && word.bbox.x0 < right), height * 0.65)] as const;
+    const inColumn = bodyWords.filter(word => {
+      const x = word.columnX ?? word.bbox.x0;
+      return x >= left && x < right;
+    });
+    return [field, toLines(inColumn, height * 0.65)] as const;
   }));
   const anchors = [...(columnLines.get('eta') ?? []), ...(columnLines.get('etd') ?? [])]
     .filter(line => dateFromText(line.text))

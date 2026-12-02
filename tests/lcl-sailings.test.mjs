@@ -36,6 +36,28 @@ assert.equal(named[1].documentCutoff, '');
 assert.equal(named[1].transitDays, '');
 assert.deepEqual(parseLclSailings([word('Unrelated screenshot', 10, 10)]), []);
 
+const joinedDates = (first, second, x, nextX, y) => ({
+  ...word(first + second, x, y),
+  symbols: [
+    ...Array.from(first, (letter, index) => word(letter, x + index * 6, y)),
+    ...Array.from(second, (letter, index) => word(letter, nextX + index * 6, y)),
+  ],
+});
+const compact = parseLclSailings([
+  word('Vessel', 28, 32), word('CFS', 271, 23), word('Docs', 335, 21),
+  word('ETD', 409, 32), word('ETA', 473, 32), word('Transit', 537, 23),
+  word('COSCO SHIPPING UNIVERSE /', 28, 151), word('0FAONW1MA', 28, 170),
+  joinedDates('10/12/2026', '10/12/2026', 272, 335, 151),
+  joinedDates('13/12/2026', '19/01/2027', 410, 466, 160),
+  word('12:00', 272, 170), word('12:00', 337, 170), word('37', 565, 160),
+]);
+assert.deepEqual(compact, [{
+  vesselVoyage: 'COSCO SHIPPING UNIVERSE / 0FAONW1MA',
+  etd: '2026-12-13', eta: '2027-01-19',
+  cargoCutoff: '2026-12-10 12:00', documentCutoff: '2026-12-10 12:00',
+  transitDays: '37', routing: '',
+}]);
+
 const restored = restoreLclSailingOptions([
   { ...numeric[0], id: 'a', included: true },
   { ...named[0], id: 'b', included: false },

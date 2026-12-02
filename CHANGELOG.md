@@ -1,5 +1,9 @@
 # Changelog TFF-calculator
 
+## Nog niet gepubliceerd
+
+- **LCL-afvaarten** — Ook compacte screenshots met kolomkoppen op twee regels en datums vlak naast elkaar kunnen worden ingelezen.
+
 ## 2 december 2026
 
 - **LCL-afvaarten** — Lees een screenshot van de agent in, controleer de gegevens en vink aan welke afvaarten de klant op de Nederlandse of Engelse offerte mag zien.
