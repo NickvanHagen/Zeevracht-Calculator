@@ -992,6 +992,16 @@ export function LclPage({
           icon={<ShipIcon />}
           title="LCL zeevracht en transporttoeslagen"
           description="Deze LCL dieseltoeslag en kilometerheffing worden centraal opgeslagen voor iedereen."
+          headerContent={
+            <div className="lcl-transport-toggle">
+              <Checkbox
+                checked={transportSelected}
+                label={isImport ? 'Natransport meerekenen' : 'Voortransport meerekenen'}
+                name="includeRoadTransport"
+                onChange={(event) => setTransportSelected(event.target.checked)}
+              />
+            </div>
+          }
         >
           <form className="form-grid">
             <NumberInput
@@ -1000,12 +1010,6 @@ export function LclPage({
               onChange={(event) => setOceanFreight(event.target.value)}
               placeholder="0,00"
               value={oceanFreight}
-            />
-            <Checkbox
-              checked={transportSelected}
-              label={isImport ? 'Natransport meerekenen' : 'Voortransport meerekenen'}
-              name="includeRoadTransport"
-              onChange={(event) => setTransportSelected(event.target.checked)}
             />
             <NumberInput
               disabled={!transportSelected}
