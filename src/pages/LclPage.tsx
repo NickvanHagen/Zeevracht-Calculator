@@ -211,6 +211,7 @@ export function LclPage({
   const [quoteDetails, setQuoteDetails] = useState<LclQuoteDetails>(() => createQuoteDetails(direction));
   const [rows, setRows] = useState<PalletRow[]>([createPalletRow()]);
   const [customsSelected, setCustomsSelected] = useState(direction === 'import');
+  const [transportSelected, setTransportSelected] = useState(true);
   const [adrSelected, setAdrSelected] = useState(false);
   const [oceanFreight, setOceanFreight] = useState('');
   const [marginPercentage, setMarginPercentage] = useState('');
@@ -377,6 +378,7 @@ export function LclPage({
     });
     setRows(restoredRows.length > 0 ? restoredRows : [createPalletRow()]);
     setCustomsSelected(toBoolean(formState?.customsSelected));
+    setTransportSelected(formState?.transportSelected !== false);
     setAdrSelected(toBoolean(formState?.adrSelected));
     setOceanFreight(toText(formState?.oceanFreight));
     const restoredSalesPriceInput = toEditableAmount(openedQuote.salesPrice || 0);
@@ -407,6 +409,7 @@ export function LclPage({
 
     setQuoteDetails(createQuoteDetails(direction));
     setRows([createPalletRow()]);
+    setTransportSelected(true);
     setCustomsSelected(direction === 'import');
     setAdrSelected(false);
     setOceanFreight('');
@@ -481,13 +484,14 @@ export function LclPage({
   const oceanFreightAmount = toNumber(oceanFreight);
   const nvoFreightAmount = nvoCalculation?.totalEur ?? nvoExportCalculation?.totalEur ?? 0;
   const effectiveOceanFreightAmount = oceanFreightAmount + nvoFreightAmount;
-  const baseRate = selectedRate?.rate ?? 0;
+  const canCalculate = !transportSelected || Boolean(selectedRate);
+  const baseRate = transportSelected ? selectedRate?.rate ?? 0 : 0;
   const customsCharge = customsSelected
     ? isImport
       ? customsFees.importClearance
       : customsFees.exportClearance
     : 0;
-  const adrCharge = adrSelected ? sluyterFees.adr : 0;
+  const adrCharge = transportSelected && adrSelected ? sluyterFees.adr : 0;
   const { dieselCharge, profit: calculatedProfit, roadCharge, salesPrice: calculatedSalesPrice, totalPurchase } = calculateLclCosts({
     adrCharge,
     baseRate,
@@ -500,9 +504,9 @@ export function LclPage({
   const manualSalesPrice = toNumber(salesPriceInput);
   const hasManualSalesPrice = pricingInputMode === 'sales' && salesPriceInput.trim() !== '';
   const salesPrice = hasManualSalesPrice ? Math.max(0, manualSalesPrice) : calculatedSalesPrice;
-  const profit = selectedRate ? salesPrice - totalPurchase : calculatedProfit;
+  const profit = canCalculate ? salesPrice - totalPurchase : calculatedProfit;
   const effectiveMarginPercentage =
-    selectedRate && totalPurchase > 0 ? (profit / totalPurchase) * 100 : toNumber(marginPercentage);
+    canCalculate && totalPurchase > 0 ? (profit / totalPurchase) * 100 : toNumber(marginPercentage);
   const transportTotal = baseRate + roadCharge + dieselCharge;
   const visibleQuoteStatus =
     quoteStatus === 'Verlopen' && getQuoteValidityInfo(quoteDetails.validity, quoteStatus).daysUntilExpiry !== undefined
@@ -516,20 +520,20 @@ export function LclPage({
       return;
     }
 
-    if (!selectedRate || pricingInputMode === 'sales') {
+    if (!canCalculate || pricingInputMode === 'sales') {
       return;
     }
 
     setSalesPriceInput(toEditableAmount(calculatedSalesPrice));
-  }, [calculatedSalesPrice, openedQuote, pricingInputMode, savedQuoteId, selectedRate]);
+  }, [calculatedSalesPrice, openedQuote, pricingInputMode, savedQuoteId, canCalculate]);
 
   useEffect(() => {
-    if (!selectedRate || pricingInputMode !== 'sales' || !salesPriceInput.trim() || totalPurchase <= 0) {
+    if (!canCalculate || pricingInputMode !== 'sales' || !salesPriceInput.trim() || totalPurchase <= 0) {
       return;
     }
 
     setMarginPercentage(toEditablePercentage(((toNumber(salesPriceInput) - totalPurchase) / totalPurchase) * 100));
-  }, [pricingInputMode, salesPriceInput, selectedRate, totalPurchase]);
+  }, [pricingInputMode, salesPriceInput, canCalculate, totalPurchase]);
 
   const updateSalesPrice = (value: string) => {
     setPricingInputMode('sales');
@@ -592,15 +596,17 @@ export function LclPage({
         ]
       : []),
     { label: 'Totaal zeevracht', section: 'Zeevracht', value: formatCurrency(effectiveOceanFreightAmount), emphasis: true },
-    { label: 'Sluyter tarief', section: 'Transport', value: selectedRate ? formatCurrency(baseRate) : 'Op aanvraag' },
+    ...(transportSelected ? [
+      { label: 'Sluyter tarief', section: 'Transport', value: canCalculate ? formatCurrency(baseRate) : 'Op aanvraag' },
     { label: `Kilometerheffing ${formatNumber(toNumber(roadChargePercentage))}%`, section: 'Transport', value: formatCurrency(roadCharge) },
     { label: `Dieseltoeslag ${formatNumber(toNumber(dieselPercentage))}%`, section: 'Transport', value: formatCurrency(dieselCharge) },
-    { label: 'Totaal transport', section: 'Transport', value: selectedRate ? formatCurrency(transportTotal) : 'Op aanvraag', emphasis: true },
+    ] : []),
+    { label: 'Totaal transport', section: 'Transport', value: canCalculate ? formatCurrency(transportTotal) : 'Op aanvraag', emphasis: true },
     ...(customsSelected
       ? [{ label: isImport ? 'Inklaring' : 'Uitklaring', section: 'Douane', value: formatCurrency(customsCharge) }]
       : []),
-    ...(adrSelected ? [{ label: 'ADR', section: 'Overige toeslagen', value: formatCurrency(adrCharge) }] : []),
-    { label: 'Totaal inkoop', section: 'Totaal', value: selectedRate ? formatCurrency(totalPurchase) : 'Op aanvraag', emphasis: true },
+    ...(transportSelected && adrSelected ? [{ label: 'ADR', section: 'Overige toeslagen', value: formatCurrency(adrCharge) }] : []),
+    { label: 'Totaal inkoop', section: 'Totaal', value: canCalculate ? formatCurrency(totalPurchase) : 'Op aanvraag', emphasis: true },
   ];
 
   const updateRow = <TKey extends keyof PalletRow>(id: string, key: TKey, value: PalletRow[TKey]) => {
@@ -672,7 +678,7 @@ export function LclPage({
       return;
     }
 
-    if (!selectedRate) {
+    if (!canCalculate) {
       setSaveQuoteError('De offerte kan nog niet worden opgeslagen omdat het LCL-tarief op aanvraag staat.');
       return;
     }
@@ -703,6 +709,7 @@ export function LclPage({
             transportTotal,
           },
           formState: {
+            transportSelected,
             adrSelected,
             customsSelected,
             dieselPercentage,
@@ -994,7 +1001,14 @@ export function LclPage({
               placeholder="0,00"
               value={oceanFreight}
             />
+            <Checkbox
+              checked={transportSelected}
+              label={isImport ? 'Natransport meerekenen' : 'Voortransport meerekenen'}
+              name="includeRoadTransport"
+              onChange={(event) => setTransportSelected(event.target.checked)}
+            />
             <NumberInput
+              disabled={!transportSelected}
               label="Kilometerheffing (%)"
               name="roadCharge"
               onChange={(event) => updateRoadChargePercentage(event.target.value)}
@@ -1002,6 +1016,7 @@ export function LclPage({
               value={roadChargePercentage}
             />
             <NumberInput
+              disabled={!transportSelected}
               label="Dieseltoeslag (%)"
               name="fuelSurcharge"
               onChange={(event) => updateDieselPercentage(event.target.value)}
@@ -1052,11 +1067,11 @@ export function LclPage({
           </>
         }
         commercialSummary={<CommercialSummary marginPercentage={marginPercentage} salesPrice={salesPriceInput}
-          profit={selectedRate ? formatCurrency(profit) : 'Op aanvraag'} updateMarginPercentage={updateMarginPercentage} updateSalesPrice={updateSalesPrice} />}
+          profit={canCalculate ? formatCurrency(profit) : 'Op aanvraag'} updateMarginPercentage={updateMarginPercentage} updateSalesPrice={updateSalesPrice} />}
         quoteNumber={quoteNumber}
         rows={resultRows}
         title="LCL overzicht"
-        totalPurchase={selectedRate ? formatCurrency(totalPurchase) : 'Op aanvraag'}
+        totalPurchase={canCalculate ? formatCurrency(totalPurchase) : 'Op aanvraag'}
       />
     </div>
   );
