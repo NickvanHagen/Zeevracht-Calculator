@@ -11,7 +11,7 @@ import {
   type SavedQuote,
 } from '../services/quoteService';
 import tffLogo from '../assets/tff-logo.png';
-import { generateLclQuotePdf, type LclQuoteDetails, type LclQuotePalletLine } from '../services/lclQuotePdfClient';
+import { downloadLclQuotePdf, generateLclQuotePdf, type LclQuoteDetails, type LclQuotePalletLine } from '../services/lclQuotePdfClient';
 import { formatCurrency } from '../utils/formatCurrency';
 import { formatNumber } from '../utils/formatNumber';
 import { formatDisplayName } from '../utils/formatDisplayName';
@@ -778,12 +778,13 @@ export function QuotesDashboard({ currentUserEmail = '', mode = 'dashboard', onO
     }
   };
 
-  const handleCreatePdf = (quote: SavedQuote) => {
+  const handleCreatePdf = (quote: SavedQuote, download = false) => {
     setOpenMenuQuoteId('');
 
     const form = quote.payload.formState ?? {};
     const costs = (quote.payload.costs ?? {}) as Record<string,number>;
-    generateLclQuotePdf({
+    const exportPdf = download ? downloadLclQuotePdf : generateLclQuotePdf;
+    void exportPdf({
       employee: quote.createdByLabel === 'Onbekend' ? undefined : quote.createdByLabel,
       quoteDate: quote.createdAt.slice(0,10),
       transitTime: toText(quote.payload.transitTime),
@@ -1266,6 +1267,7 @@ export function QuotesDashboard({ currentUserEmail = '', mode = 'dashboard', onO
                             <button onClick={() => handleCreatePdf(quote)} type="button">
                               PDF maken
                             </button>
+                            <button onClick={() => handleCreatePdf(quote, true)} type="button">PDF downloaden</button>
                           </div>
                         ) : null}
                       </div>

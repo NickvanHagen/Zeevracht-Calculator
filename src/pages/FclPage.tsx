@@ -12,6 +12,7 @@ import {
   jgtVisitSurcharges,
 } from '../pricing/jgt';
 import {
+  downloadLclQuotePdf,
   generateLclQuotePdf,
   type LclQuoteDetails,
   type LclQuoteLanguage,
@@ -394,14 +395,15 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   };
 
   const pdfServices = {freight: unit.oceanFreight > 0, thc: (thcAmount ?? 0)>0 || (isImport && extras.included==='yes'), customs:customsSelected, road:hasRate, dg:adrSelected};
-  const generateQuote = (language: LclQuoteLanguage) => {
+  const generateQuote = (language: LclQuoteLanguage, download = false) => {
     const validationError = validateQuoteInput();
     if (validationError) {
       window.alert(validationError);
       return;
     }
 
-    generateLclQuotePdf({
+    const exportPdf = download ? downloadLclQuotePdf : generateLclQuotePdf;
+    void exportPdf({
       employee,
       services: pdfServices,
 
@@ -731,6 +733,10 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
             <button className="pdf-action secondary" onClick={() => generateQuote('en')} type="button">
               Quote PDF in English
             </button>
+            <div className="pdf-download-actions">
+              <button className="pdf-action secondary" onClick={() => generateQuote('nl', true)} type="button">Download PDF (NL)</button>
+              <button className="pdf-action secondary" onClick={() => generateQuote('en', true)} type="button">Download PDF (EN)</button>
+            </div>
             {saveQuoteStatus ? <p className="settings-status quote-save-message">{saveQuoteStatus}</p> : null}
             {saveQuoteError ? <p className="settings-error quote-save-message">{saveQuoteError}</p> : null}
           </>

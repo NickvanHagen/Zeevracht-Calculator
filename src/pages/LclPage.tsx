@@ -11,6 +11,7 @@ import {
 import { calculateNvoLclImportFob, type NvoLclImportTariffSet } from '../pricing/nvoLclImport';
 import { getSluyterRate, sluyterFees } from '../pricing/sluyter';
 import {
+  downloadLclQuotePdf,
   generateLclQuotePdf,
   type LclQuoteDetails,
   type LclQuoteLanguage,
@@ -656,7 +657,7 @@ export function LclPage({
   };
 
   const pdfServices = {freight:oceanFreightAmount>0 || (nvoCalculation?.oceanFreightEur ?? nvoExportCalculation?.oceanFreightEur ?? 0)>0, localDestination:!!(nvoCalculation?.strippingCharges || nvoCalculation?.deliveryOrderFee),localOrigin:!!(nvoExportCalculation?.charges.length || nvoCalculation?.usaImportCharges.length),customs:customsSelected,road:baseRate>0,dg:adrSelected};
-  const generateQuote = (language: LclQuoteLanguage) => {
+  const generateQuote = (language: LclQuoteLanguage, download = false) => {
     if (!quoteDetails.customerName.trim() || !quoteDetails.incoterms.trim() || !quoteDetails.validity.trim()) {
       window.alert('Vul minimaal Klantnaam, Incoterms en Geldig t/m in.');
       return;
@@ -667,7 +668,8 @@ export function LclPage({
       return;
     }
 
-    generateLclQuotePdf({
+    const exportPdf = download ? downloadLclQuotePdf : generateLclQuotePdf;
+    void exportPdf({
       transitTime: nvoCalculation?.rate.transitTime || nvoExportCalculation?.rate.transitTime,
       employee,
       services: pdfServices,
@@ -1067,6 +1069,10 @@ export function LclPage({
               <TranslateIcon />
               Quote PDF in English
             </button>
+            <div className="pdf-download-actions">
+              <button className="pdf-action secondary" onClick={() => generateQuote('nl', true)} type="button">Download PDF (NL)</button>
+              <button className="pdf-action secondary" onClick={() => generateQuote('en', true)} type="button">Download PDF (EN)</button>
+            </div>
             {saveQuoteStatus ? <p className="settings-status quote-save-message">{saveQuoteStatus}</p> : null}
             {saveQuoteError ? <p className="settings-error quote-save-message">{saveQuoteError}</p> : null}
           </>
