@@ -1,3 +1,4 @@
+import { CommercialSummary } from '../components/CommercialSummary';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Checkbox, InputField, NumberInput, ResultCard, SectionCard, SelectField } from '../components';
 import tffLogo from '../assets/tff-logo.png';
@@ -86,7 +87,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   const [thcCarrier, setThcCarrier] = useState('');
   const [savedThc, setSavedThc] = useState<number>();
   const [extras, setExtras] = useState<Record<string,string>>({});
-  const n = (key: string) => Math.max(0, Number(extras[key]) || 0);
+  const n = (key: string) => direction !== 'import' ? 0 : Math.max(0, Number(extras[key]) || 0);
   const imp = direction === 'import';
   const qty = imp ? Number(extras.quantity ?? 1) : 1;
   const validQty = Number.isSafeInteger(qty) && qty >= 1;
@@ -99,6 +100,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   const [customsSelected, setCustomsSelected] = useState(direction === 'import');
   const [gensetSelected, setGensetSelected] = useState(false);
   const [adrSelected, setAdrSelected] = useState(false);
+  const [manualSales, setManualSales] = useState<string>();
   const [marginPercentage, setMarginPercentage] = useState('');
   const [quoteNumber, setQuoteNumber] = useState('');
   const [quoteStatus, setQuoteStatus] = useState<QuoteStatus>('Concept');
@@ -226,6 +228,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     setCustomsSelected(toBoolean(formState.customsSelected));
     setGensetSelected(toBoolean(formState.gensetSelected));
     setAdrSelected(toBoolean(formState.adrSelected));
+    setManualSales(formState.pricingInputMode === 'sales' ? String(openedQuote.salesPrice) : undefined);
     setMarginPercentage(toText(formState.marginPercentage) || String(openedQuote.marginPercentage || ''));
     setSaveQuoteStatus(`Offerte ${openedQuote.quoteNumber} geopend.`);
     setSaveQuoteError('');
@@ -252,6 +255,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     setCustomsSelected(direction === 'import');
     setGensetSelected(false);
     setAdrSelected(false);
+    setManualSales(undefined);
     setMarginPercentage('');
     setQuoteNumber('');
     setQuoteStatus('Concept');
@@ -302,16 +306,16 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   const fx = isImport && extras.currency === 'USD' ? n('fx') : 1;
   const seaRows = [
     ['Zeevracht', unit.oceanFreight * fx * qty],
-    ['THC', (thcAmount ?? 0) * qty],
+    ['THC', (isImport || thcCarrier ? thcAmount ?? 0 : 0) * qty],
     ['Overige zeevrachttoeslagen', n('seaExtra') * fx * qty],
   ] as const;
   const customsRows = [
-    ['Inklaring', unit.customsCharge],
+    [isImport ? 'Inklaring' : 'Uitklaring', unit.customsCharge],
     ['Extra HS-codes', customsSelected ? Math.max(0, n('hs') - 1) * n('hsFee') : 0],
     ['Overige douanekosten', customsSelected ? n('customExtra') : 0],
   ] as const;
-  const base = extras.base ? n('base') : unit.baseTransportRate;
-  const diesel = extras.base ? (base + unit.terminalSurcharge) * Number(dieselPercentage) / 100 : unit.dieselCharge;
+  const base = isImport && extras.base ? n('base') : unit.baseTransportRate;
+  const diesel = isImport && extras.base ? (base + unit.terminalSurcharge) * Number(dieselPercentage) / 100 : unit.dieselCharge;
   const roadRows = [
     ['Kaal transporttarief', base * qty], ['Dieseltoeslag', diesel * qty],
     ['Terminaltoeslag', unit.terminalSurcharge * qty], ['Tol', unit.toll * qty],
@@ -321,9 +325,12 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   ] as const;
   const sum = (rows: ReadonlyArray<readonly [string,number]>) => rows.reduce((acc,row)=>acc+row[1],0);
   const seaTotal = sum(seaRows), customsTotal = sum(customsRows), roadTotal = sum(roadRows);
-  const totalPurchase = seaTotal + customsTotal + roadTotal;
-  const profit = totalPurchase * unit.marginPercentage / 100;
-  const calculation = isImport ? {...unit, totalPurchase, profit, salesPrice: totalPurchase + profit} : unit;
+  const totalPurchase = isImport ? seaTotal + customsTotal + roadTotal : unit.totalPurchase;
+  const hasManualSales = manualSales !== undefined && manualSales !== '';
+  const salesPrice = hasManualSales ? Math.max(0, toNumber(manualSales)) : totalPurchase * (1 + unit.marginPercentage / 100);
+  const profit = salesPrice - totalPurchase;
+  const effectiveMargin = hasManualSales && totalPurchase > 0 ? profit / totalPurchase * 100 : unit.marginPercentage;
+  const calculation = {...unit, totalPurchase, profit, salesPrice, marginPercentage: effectiveMargin};
   const hsCount = Number(extras.hs ?? '1');
   const validCustoms = !isImport || !customsSelected || (Number.isInteger(hsCount) && hsCount >= 1 && (hsCount === 1 || !!extras.hsFee));
   const hasRate = Boolean(calculation.rateRow || (isImport && extras.base)) && !missingThc && validQty && fx > 0 && validCustoms;
@@ -339,7 +346,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
       : quoteStatus;
   const quoteLoadingPlace = quoteDetails.loadingPlace || (isImport ? '' : 'Rotterdam');
   const quoteUnloadingPlace = quoteDetails.unloadingPlace;
-  const resultRows = [
+  const shipmentRows = [
     { label: 'Richting', value: direction === 'import' ? 'Import' : 'Export' },
     { label: 'Plaatsnaam', value: calculation.city || '-' },
     { label: 'Werkelijke KM', value: calculation.km ? `${formatNumber(calculation.km, 0)} km` : '-' },
@@ -359,40 +366,6 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     ...(calculation.ratedContainerType !== containerType
       ? [{ label: 'Tariefbasis', value: `${calculation.ratedContainerType}-tarief` }]
       : []),
-    { label: 'Zeevracht', value: formatCurrency(calculation.oceanFreight) },
-    ...(thcCarrier ? [{ label: 'THC ' + thcCarrier, value: thcAmount === undefined ? 'Niet ingesteld' : formatCurrency(thcAmount) }] : []),
-    {
-      label: 'Kaal transporttarief',
-      value: hasRate ? formatCurrency(calculation.baseTransportRate) : '-',
-    },
-    {
-      label: 'Terminaltoeslag',
-      value: formatCurrency(calculation.terminalSurcharge),
-    },
-    ...calculation.visitSurcharges.map((line) => ({
-      label: line.label,
-      value: formatCurrency(line.amount),
-    })),
-    ...(calculation.visitSurcharges.length > 1
-      ? [{ label: 'Totaal bezoektoeslag', value: formatCurrency(calculation.visitSurcharge) }]
-      : []),
-    {
-      label: `Dieseltoeslag ${formatNumber(toNumber(dieselPercentage))}%`,
-      value: hasRate ? formatCurrency(calculation.dieselCharge) : '-',
-    },
-    { label: 'Tol', value: hasRate ? formatCurrency(calculation.toll) : '-' },
-    { label: 'Congestietoeslag', value: formatCurrency(calculation.congestionCharge) },
-    { label: 'Portbase toeslag', value: formatCurrency(calculation.portbaseCharge) },
-    ...(customsSelected
-      ? [{ label: isImport ? 'Inklaring' : 'Uitklaring', value: formatCurrency(calculation.customsCharge) }]
-      : []),
-    ...(gensetSelected ? [{ label: 'Genset toeslag', value: formatCurrency(calculation.gensetCharge) }] : []),
-    ...(adrSelected ? [{ label: 'ADR toeslag', value: formatCurrency(calculation.adrCharge) }] : []),
-    {
-      label: 'Totaal inkoop',
-      value: hasRate ? formatCurrency(calculation.totalPurchase) : '-',
-      emphasis: true,
-    },
   ];
 
   const updateQuoteDetails = <TKey extends keyof LclQuoteDetails>(
@@ -506,7 +479,8 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
             dieselPercentage,
             dropoffVisitSurcharge,
             gensetSelected,
-            marginPercentage,
+            marginPercentage: hasManualSales ? String(effectiveMargin) : marginPercentage,
+            pricingInputMode: hasManualSales ? 'sales' : 'margin',
             oceanFreight,
             thcCarrier,
             thcAmount: thcCarrier ? thcAmount : undefined,
@@ -762,36 +736,23 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
           </>
         }
         quoteNumber={quoteNumber}
-        rows={isImport ? importRows.flatMap(([section,rows])=>rows.map(([label,amount])=>({section,label,value:label==='THC' && missingThc ? 'Tarief ontbreekt' : formatCurrency(amount)}))) : resultRows}
-        salesPrice={hasRate ? formatCurrency(calculation.salesPrice) : '-'}
+        rows={[
+          ...importRows.flatMap(([section, rows, subtotal]) => [
+            ...rows.map(([label, amount]) => ({section, label, value: label === 'THC' && missingThc ? 'Tarief ontbreekt' : formatCurrency(amount)})),
+            {section, label: section.startsWith('Zeevracht') ? 'Totaal zeevracht' : 'Totaal ' + section.toLowerCase(), value: hasRate ? formatCurrency(subtotal) : '-', emphasis: true},
+          ]),
+          ...(!isImport ? shipmentRows.map(row => ({...row, section: 'Zending'})) : []),
+        ]}
+        commercialSummary={<CommercialSummary
+          marginPercentage={hasManualSales ? effectiveMargin.toFixed(2) : marginPercentage}
+          salesPrice={manualSales ?? (hasRate ? salesPrice.toFixed(2) : '')}
+          profit={hasRate ? formatCurrency(profit) : '-'}
+          updateMarginPercentage={value => { setManualSales(undefined); setMarginPercentage(value); }}
+          updateSalesPrice={setManualSales}
+        />}
         title="FCL overzicht"
         totalPurchase={hasRate ? formatCurrency(calculation.totalPurchase) : '-'}
-      >
-        <section className="sales-card">
-          <h3>VERKOOP</h3>
-          <NumberInput
-            label="Marge (%)"
-            name="marginPercentage"
-            onChange={(event) => setMarginPercentage(event.target.value)}
-            placeholder="0"
-            value={marginPercentage}
-          />
-          <div className="summary-list sales-summary">
-            <div className="summary-row">
-              <span>Inkoopprijs</span>
-              <strong>{hasRate ? formatCurrency(calculation.totalPurchase) : '-'}</strong>
-            </div>
-            <div className="summary-row">
-              <span>Winst</span>
-              <strong>{hasRate ? formatCurrency(calculation.profit) : '-'}</strong>
-            </div>
-            <div className="summary-row total">
-              <span>Verkoopprijs</span>
-              <strong>{hasRate ? formatCurrency(calculation.salesPrice) : '-'}</strong>
-            </div>
-          </div>
-        </section>
-      </ResultCard>
+      />
     </div>
   );
 }

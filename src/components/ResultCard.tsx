@@ -22,7 +22,7 @@ const sectionLabels: Record<string, string> = {
   Totaal: 'Totaal',
 };
 
-const defaultOpenSections = new Set(['NVO kosten', 'Transport']);
+const defaultOpenSections = new Set(['NVO kosten', 'Zeevracht (incl. THC)', 'Transport']);
 
 export function ResultCard({
   actions,

@@ -1,3 +1,4 @@
+import { CommercialSummary } from '../components/CommercialSummary';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Checkbox, InputField, NumberInput, ResultCard, SectionCard, SelectField } from '../components';
 import tffLogo from '../assets/tff-logo.png';
@@ -1070,40 +1071,8 @@ export function LclPage({
             {saveQuoteError ? <p className="settings-error quote-save-message">{saveQuoteError}</p> : null}
           </>
         }
-        commercialSummary={
-          <>
-            <div className="result-margin-control">
-              <span>Marge (%)</span>
-              <input
-                aria-label="Marge percentage"
-                inputMode="decimal"
-                name="marginPercentage"
-                onChange={(event) => updateMarginPercentage(event.target.value)}
-                placeholder="0"
-                step="0.01"
-                type="number"
-                value={marginPercentage}
-              />
-            </div>
-            <div>
-              <span>Winst</span>
-              <strong>{selectedRate ? formatCurrency(profit) : 'Op aanvraag'}</strong>
-            </div>
-            <div className="result-sales-control">
-              <span>Verkoopprijs (€)</span>
-              <input
-                aria-label="Verkoopprijs"
-                inputMode="decimal"
-                name="salesPrice"
-                onChange={(event) => updateSalesPrice(event.target.value)}
-                placeholder="0,00"
-                step="0.01"
-                type="number"
-                value={salesPriceInput}
-              />
-            </div>
-          </>
-        }
+        commercialSummary={<CommercialSummary marginPercentage={marginPercentage} salesPrice={salesPriceInput}
+          profit={selectedRate ? formatCurrency(profit) : 'Op aanvraag'} updateMarginPercentage={updateMarginPercentage} updateSalesPrice={updateSalesPrice} />}
         quoteNumber={quoteNumber}
         rows={resultRows}
         title="LCL overzicht"
