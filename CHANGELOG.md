@@ -1,11 +1,8 @@
 # Changelog TFF-calculator
 
-## Nog niet gepubliceerd
-
-- **LCL-afvaarten** — Ook compacte screenshots met kolomkoppen op twee regels en datums vlak naast elkaar kunnen worden ingelezen.
-
 ## 2 december 2026
 
+- **LCL-afvaarten** — Ook compacte screenshots met kolomkoppen op twee regels en datums vlak naast elkaar kunnen worden ingelezen.
 - **LCL-afvaarten** — Lees een screenshot van de agent in, controleer de gegevens en vink aan welke afvaarten de klant op de Nederlandse of Engelse offerte mag zien.
 - **Offertes** — Klik op de status om een andere te kiezen. De keuze wordt automatisch opgeslagen.
 - **FCL Export** — Uitklaring staat standaard aan bij nieuwe calculaties. De THC-keuze is beschikbaar bij FCL Import.
