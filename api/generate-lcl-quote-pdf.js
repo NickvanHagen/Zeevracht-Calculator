@@ -43,8 +43,8 @@ function renderLclQuoteHtml(data) {
   const clean = (v) => typeof v === "string" && !/^(?:-|undefined|null)$/i.test(v.trim()) ? v.trim() : "";
   const e = (v) => escapeHtml(clean(v));
   const num = (v, digits = 2) => v.toLocaleString(loc, { maximumFractionDigits: digits });
-  const section = (title2, body) => body ? "<section><h2>" + title2 + "</h2>" + body + "</section>" : "";
-  const rows = (items2) => items2.filter(([, v]) => clean(v)).map(([k, v]) => '<div class="row"><b>' + k + "</b><span>" + e(v) + "</span></div>").join("");
+  const section = (title2, body) => body ? "<section>" + (title2 ? "<h2>" + title2 + "</h2>" : "") + body + "</section>" : "";
+  const rows = (items) => items.filter(([, v]) => clean(v)).map(([k, v]) => '<div class="row"><b>' + k + "</b><span>" + e(v) + "</span></div>").join("");
   const table = (heads, lines) => lines.length ? "<table><thead><tr>" + heads.map((h) => "<th>" + h + "</th>").join("") + "</tr></thead><tbody>" + lines.map((line) => "<tr>" + line.map((cell) => "<td>" + e(cell) + "</td>").join("") + "</tr>").join("") + "</tbody></table>" : "";
   const title = t("Zeevrachtofferte", "Ocean freight quotation") + " – " + mode.toUpperCase() + " " + (imp ? "Import" : "Export");
   const origin = e(d.loadingPlace);
@@ -59,8 +59,19 @@ function renderLclQuoteHtml(data) {
   const routeInfo = rows([[t("Transittijd", "Transit time"), data.transitTime], ["Routing", d.route]]);
   let cargo = "";
   if (mode === "fcl") {
-    const lines = (data.shipmentLines ?? []).filter((l) => clean(l.type)).map((l) => [l.quantity, l.type.toUpperCase(), l.weightPerItem === "Onder 18 ton" ? t("Onder 18 ton", "Under 18 tonnes") : l.weightPerItem === "18 ton of meer" ? t("18 ton of meer", "18 tonnes or more") : l.weightPerItem]);
-    cargo = table([t("Aantal", "Quantity"), t("Containertype", "Container type"), t("Brutogewicht / categorie", "Gross weight / category")], lines);
+    const goods = services.dg === void 0 ? "" : services.dg ? t("Gevaarlijke goederen (DG)", "Dangerous goods (DG)") : "General Cargo / non-DG";
+    const shipmentField = (label, value) => value ? "<div><dt>" + label + "</dt><dd>" + e(value) + "</dd></div>" : "";
+    const containers = (data.shipmentLines ?? []).filter((line) => clean(line.type));
+    const groups = containers.map((line) => {
+      const type = clean(line.type).toUpperCase().replace(/^(\d+)FT$/, "$1 ft");
+      const container = [clean(line.quantity), type].filter(Boolean).join(" × ");
+      const weight = clean(line.weightPerItem);
+      const weightLabel = /kg$/i.test(weight) ? t("Brutogewicht", "Gross weight") : t("Gewichtsklasse", "Weight class");
+      const weightValue = weight === "Onder 18 ton" ? t(weight, "Under 18 tonnes") : weight === "18 ton of meer" ? t(weight, "18 tonnes or more") : weight;
+      return shipmentField("Container", container) + shipmentField(weightLabel, weightValue) + shipmentField(t("Goederentype", "Cargo type"), goods);
+    });
+    if (!groups.length && goods) groups.push(shipmentField(t("Goederentype", "Cargo type"), goods));
+    cargo = groups.map((group) => '<dl class="shipment-fields">' + group + "</dl>").join("");
   } else {
     let count = 0, weight = 0, volume = 0, allWeights = true, allVolumes = true;
     const lines = data.palletLines.filter((l) => Number(l.quantity) > 0).map((l) => {
@@ -76,9 +87,7 @@ function renderLclQuoteHtml(data) {
     cargo = table([t("Colli", "Packages"), t("Verpakking", "Packaging"), t("Afmetingen", "Dimensions") + " (cm)", t("Bruto", "Gross") + " (kg)", "CBM"], lines);
     if (count) cargo += '<p class="totals">' + [num(count) + " " + t("colli", "packages"), allWeights ? num(weight) + " kg" : "", allVolumes ? num(volume, 3) + " CBM" : ""].filter(Boolean).join(" · ") + "</p>";
   }
-  if (mode === "fcl" && services.dg === false) cargo += "<p>General Cargo / NON-DG</p>";
-  if (services.dg) cargo += "<p>" + t("Gevaarlijke goederen", "Dangerous goods") + "</p>";
-  const items = [services.freight && t("Zeevracht", "Ocean freight"), services.localOrigin && t("Lokale kosten laadhaven", "Origin charges"), services.localDestination && t("Lokale kosten loshaven", "Destination charges"), services.thc && "Terminal handling (THC)", services.customs && (imp ? t("Inklaring", "Import customs clearance") : t("Uitklaring", "Export customs clearance")), services.road && (imp ? t("Natransport", "On-carriage") : t("Voortransport", "Pre-carriage"))].filter(Boolean);
+  if (mode === "lcl" && services.dg) cargo += "<p>" + t("Gevaarlijke goederen", "Dangerous goods") + "</p>";
   const validity = formatDate(d.validity, data.language);
   const terms = [
     imp && t("Het tarief is gebaseerd op de huidige USD-wisselkoers. Bij facturering geldt de daadwerkelijke wisselkoers van het schip.", "The rate is based on the current USD exchange rate. The actual exchange rate applicable to the vessel will be used for invoicing."),
@@ -147,6 +156,10 @@ td,th{border-bottom:.5pt solid #d6e1e8;padding:1.6mm}
 tr,.total,li{break-inside:avoid}
 .totals{text-align:right;font-weight:bold}
 .total{align-items:center;margin:3mm 0;padding:4mm;background:#eaf3f9;break-inside:avoid}
+.shipment-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5mm;margin:0;padding:2mm 0 4mm;border-bottom:.8pt solid #bdd4e0;break-inside:avoid}
+.shipment-fields dt{font-size:10pt;font-weight:bold;color:#496479}
+.shipment-fields dd{margin:1mm 0 0;font-size:12pt}
+.fcl-rate .total{margin-top:5mm;font-size:14pt;font-weight:bold;color:#123650}
 .rate-summary{break-inside:avoid}
 .terms-reference{font-size:9pt;color:#4e6171}
 .total strong{font-size:14pt}
@@ -155,7 +168,7 @@ li{margin-bottom:3mm;padding-left:1mm}
 li::marker{color:#3978a0}
 .fenex{margin-top:14mm;padding-top:3mm;border-top:.5pt solid #d6e1e8;break-inside:avoid}
 header strong{display:block;margin-bottom:1mm}
-</style><div class="letterhead" aria-hidden="true"></div><header><div>` + logo + "</div><aside><strong>Team Freight Forwarding B.V.</strong>" + meta + "</aside></header>" + banner + '<div class="pair">' + section(t("Transporttraject", "Transport route"), (stops ? '<div class="stops">' + stops + "</div>" : "") + routeInfo) + section(t("Referenties", "References"), refs) + "</div>" + (e(d.customerDescription) ? section(t("Omschrijving", "Description"), '<p class="description">' + e(d.customerDescription) + "</p>") : "") + section(t("Klantgegevens", "Customer details"), customerDetails) + section(t("Zending", "Shipment"), cargo) + section(t("Aangeboden tarief", "Freight offer"), (items.length ? "<p>" + t("Inbegrepen", "Included") + ": " + items.join(" · ") + "</p>" : "") + table([t("Omschrijving", "Description"), t("Aantal", "Quantity"), t("Eenheidsprijs", "Unit price"), t("Totaal", "Total")], (data.saleLines ?? []).map((l) => [l.description, l.quantity, l.unitPrice, l.total])) + '<div class="rate-summary"><div class="total"><div>' + t("Transporttarief", "Transport rate") + "</div><strong>" + e(data.salesPrice) + '</strong></div><p class="terms-reference">' + t("Zie de volgende pagina voor de voorwaarden.", "Please see the next page for the terms and conditions.") + "</p></div>") + '<div class="terms-page">' + section(t("Voorwaarden", "Terms and conditions"), "<ul>" + terms.map((v) => "<li>" + e(v) + "</li>").join("") + '</ul><p class="fenex"><em>' + e(fenex) + "</em></p>") + "</div></html>";
+</style><div class="letterhead" aria-hidden="true"></div><header><div>` + logo + "</div><aside><strong>Team Freight Forwarding B.V.</strong>" + meta + "</aside></header>" + banner + '<div class="pair">' + section(t("Transporttraject", "Transport route"), (stops ? '<div class="stops">' + stops + "</div>" : "") + routeInfo) + section(t("Referenties", "References"), refs) + "</div>" + (e(d.customerDescription) ? section(t("Omschrijving", "Description"), '<p class="description">' + e(d.customerDescription) + "</p>") : "") + section(t("Klantgegevens", "Customer details"), customerDetails) + section(mode === "fcl" ? t("Zendingsgegevens", "Shipment details") : t("Zending", "Shipment"), cargo) + section(mode === "fcl" ? "" : t("Aangeboden tarief", "Freight offer"), table([t("Omschrijving", "Description"), t("Aantal", "Quantity"), t("Eenheidsprijs", "Unit price"), t("Totaal", "Total")], (data.saleLines ?? []).map((l) => [l.description, l.quantity, l.unitPrice, l.total])) + '<div class="rate-summary' + (mode === "fcl" ? " fcl-rate" : "") + '"><div class="total"><div>' + t("Transporttarief", "Transport rate") + "</div><strong>" + e(data.salesPrice) + '</strong></div><p class="terms-reference">' + t("Zie de volgende pagina voor de voorwaarden.", "Please see the next page for the terms and conditions.") + "</p></div>") + '<div class="terms-page">' + section(t("Voorwaarden", "Terms and conditions"), "<ul>" + terms.map((v) => "<li>" + e(v) + "</li>").join("") + '</ul><p class="fenex"><em>' + e(fenex) + "</em></p>") + "</div></html>";
 }
 const config = {
   maxDuration: 30
