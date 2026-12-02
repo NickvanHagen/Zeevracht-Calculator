@@ -12,7 +12,6 @@ import { calculateNvoLclImportFob, type NvoLclImportTariffSet } from '../pricing
 import { getSluyterRate, sluyterFees } from '../pricing/sluyter';
 import {
   downloadLclQuotePdf,
-  generateLclQuotePdf,
   type LclQuoteDetails,
   type LclQuoteLanguage,
 } from '../services/lclQuotePdfClient';
@@ -197,18 +196,6 @@ const ShipIcon = () => (
 const SaveIcon = () => (
   <svg height="16" viewBox="0 0 24 24" width="16">
     <path d="M5 3h12l2 2v16H5V3Zm2 2v5h9V5H7Zm2 12h6v-4H9v4Z" fill="currentColor" />
-  </svg>
-);
-
-const PdfIcon = () => (
-  <svg height="16" viewBox="0 0 24 24" width="16">
-    <path d="M6 2h8l5 5v15H6V2Zm7 1.8V8h4.2L13 3.8ZM8 13h2.4a2.2 2.2 0 0 1 0 4.4H9.5V20H8v-7Zm1.5 1.4V16h.8a.8.8 0 0 0 0-1.6h-.8Zm4 5.6v-7h2a3.5 3.5 0 0 1 0 7h-2Zm1.5-1.4h.5a2.1 2.1 0 0 0 0-4.2H15v4.2Zm4-5.6h4v1.4h-2.5v1.5h2V17h-2v3H19v-7Z" fill="currentColor" />
-  </svg>
-);
-
-const TranslateIcon = () => (
-  <svg height="16" viewBox="0 0 24 24" width="16">
-    <path d="M4 4h8v2H9.6a9.9 9.9 0 0 1-1.7 3.7c.7.6 1.4 1.1 2.2 1.5l-.9 1.8A12.2 12.2 0 0 1 6.6 11a13 13 0 0 1-3.1 2.3L2.6 11.5a9.9 9.9 0 0 0 2.7-1.9A8.8 8.8 0 0 1 4 7h2a6.2 6.2 0 0 0 .7 1.2A7.5 7.5 0 0 0 7.5 6H4V4Zm8 7h3l4 9h-2.2l-.7-1.7h-5.2l-.7 1.7H8l4-9Zm-.3 5.5h3.6L13.5 12l-1.8 4.5Z" fill="currentColor" />
   </svg>
 );
 
@@ -657,19 +644,8 @@ export function LclPage({
   };
 
   const pdfServices = {freight:oceanFreightAmount>0 || (nvoCalculation?.oceanFreightEur ?? nvoExportCalculation?.oceanFreightEur ?? 0)>0, localDestination:!!(nvoCalculation?.strippingCharges || nvoCalculation?.deliveryOrderFee),localOrigin:!!(nvoExportCalculation?.charges.length || nvoCalculation?.usaImportCharges.length),customs:customsSelected,road:baseRate>0,dg:adrSelected};
-  const generateQuote = (language: LclQuoteLanguage, download = false) => {
-    if (!quoteDetails.customerName.trim() || !quoteDetails.incoterms.trim() || !quoteDetails.validity.trim()) {
-      window.alert('Vul minimaal Klantnaam, Incoterms en Geldig t/m in.');
-      return;
-    }
-
-    if (!selectedRate) {
-      window.alert('Er kan nog geen offerte worden gemaakt omdat het LCL-tarief op aanvraag staat.');
-      return;
-    }
-
-    const exportPdf = download ? downloadLclQuotePdf : generateLclQuotePdf;
-    void exportPdf({
+  const downloadQuote = (language: LclQuoteLanguage, quoteNumber: string) => {
+    return downloadLclQuotePdf({
       transitTime: nvoCalculation?.rate.transitTime || nvoExportCalculation?.rate.transitTime,
       employee,
       services: pdfServices,
@@ -685,7 +661,9 @@ export function LclPage({
     });
   };
 
-  const saveQuote = async () => {
+  const [savingQuote, setSavingQuote] = useState(false);
+  const saveQuote = async (language?: LclQuoteLanguage) => {
+    if (savingQuote) return;
     setSaveQuoteStatus('');
     setSaveQuoteError('');
 
@@ -699,6 +677,7 @@ export function LclPage({
       return;
     }
 
+    setSavingQuote(true);
     try {
       const savedQuote = await saveLclQuoteToSupabase({
         customerName: quoteDetails.customerName,
@@ -754,8 +733,11 @@ export function LclPage({
           ? `Offerte bijgewerkt: ${savedQuote.quoteNumber}.`
           : `Offerte opgeslagen: ${savedQuote.quoteNumber}.`,
       );
+      if (language) await downloadQuote(language, savedQuote.quoteNumber);
     } catch (error) {
       setSaveQuoteError(error instanceof Error ? error.message : 'Offerte kon niet worden opgeslagen.');
+    } finally {
+      setSavingQuote(false);
     }
   };
 
@@ -1057,21 +1039,13 @@ export function LclPage({
       <ResultCard
         actions={
           <>
-            <button className="pdf-action secondary" onClick={() => void saveQuote()} type="button">
+            <button className="pdf-action secondary" disabled={savingQuote} onClick={() => void saveQuote()} type="button">
               <SaveIcon />
               Offerte opslaan
             </button>
-            <button className="pdf-action" onClick={() => generateQuote('nl')} type="button">
-              <PdfIcon />
-              Offerte PDF genereren
-            </button>
-            <button className="pdf-action secondary" onClick={() => generateQuote('en')} type="button">
-              <TranslateIcon />
-              Quote PDF in English
-            </button>
             <div className="pdf-download-actions">
-              <button className="pdf-action secondary" onClick={() => generateQuote('nl', true)} type="button">Download PDF (NL)</button>
-              <button className="pdf-action secondary" onClick={() => generateQuote('en', true)} type="button">Download PDF (EN)</button>
+              <button className="pdf-action secondary" disabled={savingQuote} onClick={() => void saveQuote('nl')} type="button">Download PDF (NL)</button>
+              <button className="pdf-action secondary" disabled={savingQuote} onClick={() => void saveQuote('en')} type="button">Download PDF (EN)</button>
             </div>
             {saveQuoteStatus ? <p className="settings-status quote-save-message">{saveQuoteStatus}</p> : null}
             {saveQuoteError ? <p className="settings-error quote-save-message">{saveQuoteError}</p> : null}

@@ -13,7 +13,6 @@ import {
 } from '../pricing/jgt';
 import {
   downloadLclQuotePdf,
-  generateLclQuotePdf,
   type LclQuoteDetails,
   type LclQuoteLanguage,
 } from '../services/lclQuotePdfClient';
@@ -395,15 +394,8 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
   };
 
   const pdfServices = {freight: unit.oceanFreight > 0, thc: (thcAmount ?? 0)>0 || (isImport && extras.included==='yes'), customs:customsSelected, road:hasRate, dg:adrSelected};
-  const generateQuote = (language: LclQuoteLanguage, download = false) => {
-    const validationError = validateQuoteInput();
-    if (validationError) {
-      window.alert(validationError);
-      return;
-    }
-
-    const exportPdf = download ? downloadLclQuotePdf : generateLclQuotePdf;
-    void exportPdf({
+  const downloadQuote = (language: LclQuoteLanguage, quoteNumber: string) => {
+    return downloadLclQuotePdf({
       employee,
       services: pdfServices,
 
@@ -433,7 +425,9 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
     });
   };
 
-  const saveQuote = async () => {
+  const [savingQuote, setSavingQuote] = useState(false);
+  const saveQuote = async (language?: LclQuoteLanguage) => {
+    if (savingQuote) return;
     setSaveQuoteStatus('');
     setSaveQuoteError('');
 
@@ -443,6 +437,7 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
       return;
     }
 
+    setSavingQuote(true);
     try {
       const savedQuote = await saveQuoteToSupabase({
         customerName: quoteDetails.customerName,
@@ -517,8 +512,11 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
           ? `Offerte bijgewerkt: ${savedQuote.quoteNumber}.`
           : `Offerte opgeslagen: ${savedQuote.quoteNumber}.`,
       );
+      if (language) await downloadQuote(language, savedQuote.quoteNumber);
     } catch (error) {
       setSaveQuoteError(error instanceof Error ? error.message : 'Offerte kon niet worden opgeslagen.');
+    } finally {
+      setSavingQuote(false);
     }
   };
 
@@ -724,18 +722,12 @@ export function FclPage({ employee, direction, newCalculationToken, openedQuote 
       <ResultCard
         actions={
           <>
-            <button className="pdf-action secondary" onClick={() => void saveQuote()} type="button">
+            <button className="pdf-action secondary" disabled={savingQuote} onClick={() => void saveQuote()} type="button">
               Offerte opslaan
             </button>
-            <button className="pdf-action" onClick={() => generateQuote('nl')} type="button">
-              Offerte PDF genereren
-            </button>
-            <button className="pdf-action secondary" onClick={() => generateQuote('en')} type="button">
-              Quote PDF in English
-            </button>
             <div className="pdf-download-actions">
-              <button className="pdf-action secondary" onClick={() => generateQuote('nl', true)} type="button">Download PDF (NL)</button>
-              <button className="pdf-action secondary" onClick={() => generateQuote('en', true)} type="button">Download PDF (EN)</button>
+              <button className="pdf-action secondary" disabled={savingQuote} onClick={() => void saveQuote('nl')} type="button">Download PDF (NL)</button>
+              <button className="pdf-action secondary" disabled={savingQuote} onClick={() => void saveQuote('en')} type="button">Download PDF (EN)</button>
             </div>
             {saveQuoteStatus ? <p className="settings-status quote-save-message">{saveQuoteStatus}</p> : null}
             {saveQuoteError ? <p className="settings-error quote-save-message">{saveQuoteError}</p> : null}
